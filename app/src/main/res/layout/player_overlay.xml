@@ -6,7 +6,10 @@
     android:layout_height="match_parent"
     android:background="#000000"
     android:visibility="gone"
-    app:surface_type="texture_view"
+    app:controller_layout_id="@layout/custom_player_controls"
+    app:hide_on_touch="true"
     app:resize_mode="fit"
     app:show_buffering="when_playing"
+    app:show_timeout="3500"
+    app:surface_type="texture_view"
     app:use_controller="true" />
