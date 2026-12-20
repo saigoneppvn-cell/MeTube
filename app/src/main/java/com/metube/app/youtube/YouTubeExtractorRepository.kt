@@ -76,13 +76,25 @@ class YouTubeExtractorRepository {
 
         // Prefer a single muxed stream: one request, one decoder, lower startup cost,
         // and guaranteed audio + picture in the same media resource.
-        val progressive = info.videoStreams
+        val muxed = info.videoStreams
             .asSequence()
             .filter { !it.isVideoOnly && it.isUrl }
+            .toList()
+
+        // Redmi Note 11's hardware decoder is most reliable with AVC/H.264.
+        // Prefer MP4 + avc1 at 360p/480p; avoid AV1/VP9 when an AVC stream exists.
+        val progressive = muxed
+            .filter { it.codec.orEmpty().contains("avc1", ignoreCase = true) }
             .minByOrNull { stream ->
                 val height = stream.height
                 if (height in 240..480) abs(height - 360) else 1000 + abs(height - 360)
             }
+            ?: muxed
+                .filterNot { it.codec.orEmpty().contains("av01", ignoreCase = true) }
+                .minByOrNull { stream ->
+                    val height = stream.height
+                    if (height in 240..480) abs(height - 360) else 1000 + abs(height - 360)
+                }
 
         val resolved = if (progressive != null) {
             ResolvedYouTubeStream(
