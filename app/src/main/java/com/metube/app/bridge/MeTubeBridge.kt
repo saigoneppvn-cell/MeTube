@@ -6,6 +6,7 @@ import android.webkit.JavascriptInterface
 import com.metube.app.youtube.ResolvedYouTubeStream
 import com.metube.app.youtube.YouTubeExtractorRepository
 import com.metube.app.youtube.YouTubeSearchItem
+import com.metube.app.youtube.YouTubeDataApiRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,10 +22,15 @@ class MeTubeBridge(
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val officialApi = YouTubeDataApiRepository()
 
     interface Callbacks {
         fun onPlayVideo(videoId: String, title: String, channel: String, startSec: Int)
         fun onSearch(query: String)
+        fun onSignInGoogle()
+        fun onSignOutGoogle()
+        fun onSyncGoogleAccount()
+        fun getYouTubeAccessToken(): String?
         fun onToggleDub(enabled: Boolean)
         fun onClearHistory()
         fun onSearchResults(query: String, results: List<YouTubeSearchItem>)
@@ -70,13 +76,50 @@ class MeTubeBridge(
 
         scope.launch {
             try {
-                val results = repository.search(safeQuery)
+                val token = callbacks.getYouTubeAccessToken()
+                val results = if (token.isNullOrBlank()) repository.search(safeQuery)
+                    else officialApi.search(safeQuery, token)
                 withContext(Dispatchers.Main) { callbacks.onSearchResults(safeQuery, results) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 withContext(Dispatchers.Main) {
                     callbacks.onExtractionError("search", error.message ?: "Không tìm được video")
+                }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun signInGoogle() {
+        mainHandler.post { callbacks.onSignInGoogle() }
+    }
+
+    @JavascriptInterface
+    fun signOutGoogle() {
+        mainHandler.post { callbacks.onSignOutGoogle() }
+    }
+
+    @JavascriptInterface
+    fun syncAccount() {
+        mainHandler.post { callbacks.onSyncGoogleAccount() }
+    }
+
+    @JavascriptInterface
+    fun loadHomeFeed(category: String, force: Boolean) {
+        val safeCategory = category.trim().take(80)
+        val query = safeCategory.ifBlank { "video nổi bật Việt Nam" }
+        scope.launch {
+            try {
+                val token = callbacks.getYouTubeAccessToken()
+                val results = if (token.isNullOrBlank()) repository.search(query)
+                    else officialApi.search(query, token)
+                withContext(Dispatchers.Main) { callbacks.onSearchResults("", results) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                withContext(Dispatchers.Main) {
+                    callbacks.onExtractionError("homeFeed", error.message ?: "Không tải được video")
                 }
             }
         }
