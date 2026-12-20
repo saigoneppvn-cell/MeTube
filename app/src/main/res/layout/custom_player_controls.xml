@@ -16,10 +16,10 @@
             android:id="@+id/btn_player_settings"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="Cài đặt phát video"
             android:src="@android:drawable/ic_menu_manage"
-            app:tint="#FFFFFF" />
+            android:tint="#FFFFFF" />
     </LinearLayout>
 
     <LinearLayout
@@ -33,10 +33,10 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_marginEnd="18dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="Tua lùi 10 giây"
             android:src="@android:drawable/ic_media_rew"
-            app:tint="#FFFFFF" />
+            android:tint="#FFFFFF" />
         <FrameLayout
             android:layout_width="60dp"
             android:layout_height="60dp">
@@ -44,28 +44,28 @@
                 android:id="@+id/exo_play"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Phát"
                 android:src="@android:drawable/ic_media_play"
-                app:tint="#FFFFFF" />
+                android:tint="#FFFFFF" />
             <ImageButton
                 android:id="@+id/exo_pause"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Tạm dừng"
                 android:src="@android:drawable/ic_media_pause"
-                app:tint="#FFFFFF" />
+                android:tint="#FFFFFF" />
         </FrameLayout>
         <ImageButton
             android:id="@+id/exo_ffwd"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_marginStart="18dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="Tua tới 10 giây"
             android:src="@android:drawable/ic_media_ff"
-            app:tint="#FFFFFF" />
+            android:tint="#FFFFFF" />
     </LinearLayout>
 
     <LinearLayout
@@ -107,9 +107,9 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:layout_marginStart="4dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="Toàn màn hình"
             android:src="@android:drawable/ic_menu_crop"
-            app:tint="#FFFFFF" />
+            android:tint="#FFFFFF" />
     </LinearLayout>
 </FrameLayout>
