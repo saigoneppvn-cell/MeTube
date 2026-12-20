@@ -37,8 +37,10 @@ class SubtitleTrackAdapterTest {
     }
 
     @Test fun T02_asrAndManualAreDifferentKinds() {
-        val tracks = adapter.adapt(listOf(candidate(asr = false), candidate(asr = true)))
-        assertNotEquals(tracks[0].canonicalTrackId, tracks[1].canonicalTrackId)
+        val manual = adapter.adapt(listOf(candidate(asr = false))).single()
+        val asr = adapter.adapt(listOf(candidate(asr = true))).single()
+        assertNotEquals(manual.canonicalTrackId, asr.canonicalTrackId)
+        assertFalse(asr.isAutoTranslated)
     }
 
     @Test fun T03_differentLanguagesHaveDifferentIds() {
@@ -47,7 +49,10 @@ class SubtitleTrackAdapterTest {
     }
 
     @Test fun T04_sameLanguageDifferentKindsHaveDifferentIds() {
-        val tracks = adapter.adapt(listOf(candidate(language = "en", asr = false), candidate(language = "en", asr = true)))
+        val tracks = adapter.adapt(listOf(
+            candidate(language = "en", asr = false, providerId = "shared-provider-track"),
+            candidate(language = "en", asr = true, providerId = "shared-provider-track")
+        ))
         assertNotEquals(tracks[0].canonicalTrackId, tracks[1].canonicalTrackId)
     }
 
@@ -66,8 +71,8 @@ class SubtitleTrackAdapterTest {
     }
 
     @Test fun T07_volatileUrlParametersDoNotChangeIdentity() {
-        val first = candidate(providerId = null, url = "https://a.example/api/caption?v=1&pot=aaa&sig=old&expire=100")
-        val second = candidate(providerId = null, url = "https://a.example/api/caption?expire=999&sig=new&v=1&pot=bbb")
+        val first = candidate(providerId = null, url = "https://a.example/api/caption?v=1&pot=aaa&sig=old&expire=100&tlang=fr&token=old")
+        val second = candidate(providerId = null, url = "https://a.example/api/caption?expire=999&sig=new&v=1&pot=bbb&tlang=de&token=new")
         assertEquals(
             adapter.adapt(listOf(first)).single().canonicalTrackId,
             adapter.adapt(listOf(second)).single().canonicalTrackId
