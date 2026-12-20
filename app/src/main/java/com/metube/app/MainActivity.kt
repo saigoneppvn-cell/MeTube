@@ -108,9 +108,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (!isFullscreen) {
-            schedulePlayerOverlayRelayout()
-        }
+        syncWebViewLayoutAfterRotation()
     }
 
     /**
@@ -118,28 +116,28 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
      * WebView has received its new viewport before measuring the iframe rectangle
      * and moving the native Media3 overlay back over it.
      */
-    private fun schedulePlayerOverlayRelayout() {
-        val delays = longArrayOf(80L, 220L, 450L)
+    private fun syncWebViewLayoutAfterRotation() {
+        val delays = longArrayOf(0L, 180L, 380L)
         delays.forEach { delay ->
-            mainHandler.postDelayed({
-                val view = playerView
-                if (isFinishing || isDestroyed || isFullscreen ||
-                    view == null || view.visibility != View.VISIBLE
-                ) return@postDelayed
-
+            val sync = Runnable {
+                if (isFinishing || isDestroyed || isFullscreen) return@Runnable
+                binding.webView.scrollTo(0, 0)
                 binding.webView.requestLayout()
                 binding.webView.invalidate()
                 binding.webView.evaluateJavascript(
-                    "(function(){var root=document.documentElement;" +
-                        "void root.clientWidth;" +
-                        "var frame=document.getElementById('yt-iframe');" +
-                        "if(frame){void frame.getBoundingClientRect().width;}" +
-                        "return true;})()",
+                    "window.metubeResetPlayerLayout && window.metubeResetPlayerLayout();",
                     null
                 )
-                placePlayerOverVideoFrame(view) { }
-            }, delay)
+                playerView?.takeIf { it.visibility == View.VISIBLE }?.let { overlay ->
+                    placePlayerOverVideoFrame(overlay) { }
+                }
+            }
+            if (delay == 0L) mainHandler.post(sync) else mainHandler.postDelayed(sync, delay)
         }
+    }
+
+    private fun schedulePlayerOverlayRelayout() {
+        syncWebViewLayoutAfterRotation()
     }
 
     override fun getYouTubeAccessToken(): String? = youtubeAccessToken
@@ -365,7 +363,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            schedulePlayerOverlayRelayout()
+            syncWebViewLayoutAfterRotation()
         }
 
         binding.webView.evaluateJavascript(
