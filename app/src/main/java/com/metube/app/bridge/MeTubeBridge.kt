@@ -28,6 +28,8 @@ class MeTubeBridge(
         fun onToggleDub(enabled: Boolean)
         fun onClearHistory()
         fun onSearchResults(query: String, results: List<YouTubeSearchItem>)
+        fun onHomeFeedPage(results: List<YouTubeSearchItem>, nextCursor: String?)
+        fun onMoreFeedPage(results: List<YouTubeSearchItem>, nextCursor: String?)
         fun onStreamResolved(videoId: String, title: String, channel: String, startSec: Int, stream: ResolvedYouTubeStream)
         fun onExtractionError(action: String, message: String)
         fun onSetPlayerVisible(visible: Boolean)
@@ -86,17 +88,31 @@ class MeTubeBridge(
     @JavascriptInterface
     fun loadHomeFeed(category: String, force: Boolean) {
         val safeCategory = category.trim().take(80)
-        val query = safeCategory.ifBlank { "video nổi bật Việt Nam" }
+        val query = safeCategory.ifBlank { "thịnh hành Việt Nam" }
         scope.launch {
             try {
-                val results = repository.search(query)
-                withContext(Dispatchers.Main) { callbacks.onSearchResults("", results) }
+                val page = repository.searchPage(query)
+                withContext(Dispatchers.Main) { callbacks.onHomeFeedPage(page.items, page.nextCursor) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                withContext(Dispatchers.Main) {
-                    callbacks.onExtractionError("homeFeed", error.message ?: "Không tải được video")
-                }
+                withContext(Dispatchers.Main) { callbacks.onExtractionError("homeFeed", error.message ?: "Không tải được video") }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun loadMoreFeed(cursor: String) {
+        val safeCursor = cursor.take(100)
+        if (safeCursor.isBlank()) return
+        scope.launch {
+            try {
+                val page = repository.loadMore(safeCursor)
+                withContext(Dispatchers.Main) { callbacks.onMoreFeedPage(page.items, page.nextCursor) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                withContext(Dispatchers.Main) { callbacks.onExtractionError("loadMoreFeed", error.message ?: "Không tải thêm được video") }
             }
         }
     }
