@@ -39,7 +39,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.11.1")
 
     // YouTube extraction (GPL-3.0-or-later)
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.2")
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.5")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // Required by NewPipeExtractor on minSdk below 33
