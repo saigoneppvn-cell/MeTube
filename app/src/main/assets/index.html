@@ -594,7 +594,7 @@
         function playVideo(id, title, channel, startSec = 0) {
             currentVideoChannel = channel;
             window.meTubeCurrentVideoId = id;
-            document.getElementById('yt-iframe').src = 'about:blank';
+            document.getElementById('yt-iframe').src = `https://www.youtube.com/embed/${id}?start=${startSec}&autoplay=1&mute=1&rel=0`;
             document.getElementById('player-title').innerText = title;
             document.getElementById('player-channel').innerText = channel;
 
