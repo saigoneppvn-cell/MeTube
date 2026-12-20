@@ -25,10 +25,6 @@ class MeTubeBridge(
     interface Callbacks {
         fun onPlayVideo(videoId: String, title: String, channel: String, startSec: Int)
         fun onSearch(query: String)
-        fun onSignInGoogle()
-        fun onSignOutGoogle()
-        fun onSyncGoogleAccount()
-        fun getYouTubeAccessToken(): String?
         fun onToggleDub(enabled: Boolean)
         fun onClearHistory()
         fun onSearchResults(query: String, results: List<YouTubeSearchItem>)
@@ -86,20 +82,6 @@ class MeTubeBridge(
         }
     }
 
-    @JavascriptInterface
-    fun signInGoogle() {
-        mainHandler.post { callbacks.onSignInGoogle() }
-    }
-
-    @JavascriptInterface
-    fun signOutGoogle() {
-        mainHandler.post { callbacks.onSignOutGoogle() }
-    }
-
-    @JavascriptInterface
-    fun syncAccount() {
-        mainHandler.post { callbacks.onSyncGoogleAccount() }
-    }
 
     @JavascriptInterface
     fun loadHomeFeed(category: String, force: Boolean) {
