@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
@@ -102,6 +103,42 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
             bridge = MeTubeBridge(this@MainActivity)
             addJavascriptInterface(bridge, "MeTubeBridge")
             loadUrl("file:///android_asset/index.html")
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!isFullscreen) {
+            schedulePlayerOverlayRelayout()
+        }
+    }
+
+    /**
+     * The Activity handles orientation changes without recreation. Wait until the
+     * WebView has received its new viewport before measuring the iframe rectangle
+     * and moving the native Media3 overlay back over it.
+     */
+    private fun schedulePlayerOverlayRelayout() {
+        val delays = longArrayOf(80L, 220L, 450L)
+        delays.forEach { delay ->
+            mainHandler.postDelayed({
+                val view = playerView
+                if (isFinishing || isDestroyed || isFullscreen ||
+                    view == null || view.visibility != View.VISIBLE
+                ) return@postDelayed
+
+                binding.webView.requestLayout()
+                binding.webView.invalidate()
+                binding.webView.evaluateJavascript(
+                    "(function(){var root=document.documentElement;" +
+                        "void root.clientWidth;" +
+                        "var frame=document.getElementById('yt-iframe');" +
+                        "if(frame){void frame.getBoundingClientRect().width;}" +
+                        "return true;})()",
+                    null
+                )
+                placePlayerOverVideoFrame(view) { }
+            }, delay)
         }
     }
 
@@ -328,11 +365,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            view.post {
-                if (!isFullscreen && view.visibility == View.VISIBLE) {
-                    placePlayerOverVideoFrame(view) { }
-                }
-            }
+            schedulePlayerOverlayRelayout()
         }
 
         binding.webView.evaluateJavascript(
@@ -582,6 +615,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
                 params.leftMargin = binding.webView.left + (rect.getDouble(0) * density).toInt()
                 params.topMargin = binding.webView.top + (rect.getDouble(1) * density).toInt()
                 view.layoutParams = params
+                view.requestLayout()
                 view.visibility = View.VISIBLE
                 view.bringToFront()
                 view.post {
