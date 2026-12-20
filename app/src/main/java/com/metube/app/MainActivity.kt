@@ -216,14 +216,6 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         }
     }
 
-    override fun onExtractionError(action: String, message: String) {
-        Log.e(TAG, "YouTube $action failed: $message")
-        val safeMessage = JSONObject.quote(message.take(180))
-        binding.webView.evaluateJavascript(
-            "if (typeof showToast === 'function') showToast($safeMessage, '⚠️');",
-            null
-        )
-    }
 
     private fun clearInactiveMediaCache() {
         val mediaCache = File(cacheDir, "metube-media")
