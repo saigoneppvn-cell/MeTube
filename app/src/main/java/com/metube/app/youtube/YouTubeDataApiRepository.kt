@@ -60,7 +60,7 @@ class YouTubeDataApiRepository {
             val contentDetails = detail.optJSONObject("contentDetails") ?: JSONObject()
             val thumbnail = snippet.optJSONObject("thumbnails")
             val thumbnailUrl = listOf("high", "medium", "default")
-                .firstNotNullOfOrNull { thumbnail?.optJSONObject(it)?.optString("url")?.takeIf(String::isNotBlank) }
+                .firstNotNullOfOrNull { key -> thumbnail?.optJSONObject(key)?.optString("url")?.takeIf { url -> url.isNotBlank() } }
                 .orEmpty()
             YouTubeSearchItem(
                 id = id,
