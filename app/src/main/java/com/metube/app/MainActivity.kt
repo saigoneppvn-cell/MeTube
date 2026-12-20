@@ -154,8 +154,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
     override fun onClearHistory() {
         binding.webView.clearHistory()
         binding.webView.evaluateJavascript(
-            "localStorage.removeItem('yt_dub_history');" +
-                "if (typeof renderHistory === 'function') renderHistory();",
+            "window.clearLocalWatchHistory && window.clearLocalWatchHistory();",
             null
         )
         clearInactiveMediaCache()
