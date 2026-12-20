@@ -13,6 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 /** JavaScript bridge. Network extraction never runs on the WebView/main thread. */
 class MeTubeBridge(
@@ -21,6 +22,7 @@ class MeTubeBridge(
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val playRequestSequence = AtomicLong(0L)
 
     interface Callbacks {
         fun onPlayVideo(videoId: String, title: String, channel: String, startSec: Int)
@@ -46,19 +48,20 @@ class MeTubeBridge(
         val safeTitle = title.take(300)
         val safeChannel = channel.take(200)
         val safeStart = startSec.coerceAtLeast(0)
+        val requestId = playRequestSequence.incrementAndGet()
         mainHandler.post { callbacks.onPlayVideo(safeId, safeTitle, safeChannel, safeStart) }
 
         scope.launch {
             try {
                 val stream = repository.resolve(safeId)
                 withContext(Dispatchers.Main) {
-                    callbacks.onStreamResolved(safeId, safeTitle, safeChannel, safeStart, stream)
+                    if (requestId == playRequestSequence.get()) callbacks.onStreamResolved(safeId, safeTitle, safeChannel, safeStart, stream)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 withContext(Dispatchers.Main) {
-                    callbacks.onExtractionError("playVideo", error.message ?: "Không lấy được luồng video")
+                    if (requestId == playRequestSequence.get()) callbacks.onExtractionError("playVideo", error.message ?: "Không lấy được luồng video")
                 }
             }
         }
