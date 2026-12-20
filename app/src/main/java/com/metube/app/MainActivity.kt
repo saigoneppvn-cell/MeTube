@@ -15,6 +15,8 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.media3.common.MediaItem
+import androidx.media3.common.VideoSize
+import androidx.media3.common.Player
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -25,6 +27,7 @@ import com.metube.app.youtube.ResolvedYouTubeStream
 import com.metube.app.youtube.YouTubeSearchItem
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import org.json.JSONTokener
 import java.io.File
 
@@ -114,7 +117,22 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         startSec: Int,
         stream: ResolvedYouTubeStream
     ) {
-        val exo = player ?: ExoPlayer.Builder(this).build().also { player = it }
+        val exo = player ?: ExoPlayer.Builder(this).build().also { created ->
+            created.addListener(object : Player.Listener {
+                override fun onVideoSizeChanged(videoSize: VideoSize) {
+                    if (videoSize.width > 0 && videoSize.height > 0) {
+                        runOnUiThread {
+                            binding.webView.evaluateJavascript(
+                                "var f=document.getElementById('yt-iframe');if(f)f.style.visibility='hidden';",
+                                null
+                            )
+                        }
+                        Log.d(TAG, "Video frame available: ${videoSize.width}x${videoSize.height}")
+                    }
+                }
+            })
+            player = created
+        }
         val view = playerView ?: LayoutInflater.from(this)
             .inflate(R.layout.player_overlay, binding.root, false)
             .findViewById<PlayerView>(R.id.nativePlayerView)
@@ -202,8 +220,8 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
                 val height = (rect.getDouble(3) * density).toInt().coerceAtLeast(1)
                 if (width <= 1 || height <= 1) throw IllegalStateException("Video frame has no visible size")
                 val params = FrameLayout.LayoutParams(width, height, Gravity.TOP or Gravity.START)
-                params.leftMargin = (rect.getDouble(0) * density).toInt()
-                params.topMargin = (rect.getDouble(1) * density).toInt()
+                params.leftMargin = binding.webView.left + (rect.getDouble(0) * density).toInt()
+                params.topMargin = binding.webView.top + (rect.getDouble(1) * density).toInt()
                 view.layoutParams = params
                 view.visibility = View.VISIBLE
                 view.bringToFront()
