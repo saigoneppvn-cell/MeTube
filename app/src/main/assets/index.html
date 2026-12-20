@@ -2062,43 +2062,6 @@
             }
         });
 
-        window.metubeResetPlayerLayout = function() {
-            const wrap = document.getElementById('player-frame-wrap');
-            const frame = document.getElementById('yt-iframe');
-            window.scrollTo(0, 0); document.documentElement.scrollLeft = 0; document.body.scrollLeft = 0;
-            if (wrap) {
-                ['width','height','left','top','transform'].forEach(p => wrap.style.removeProperty(p));
-                const oldDisplay = wrap.style.display; wrap.style.display = 'none'; void wrap.offsetHeight; wrap.style.display = oldDisplay;
-                wrap.style.width = '100%'; wrap.style.maxWidth = '100%';
-            }
-            if (frame && wrap && !wrap.classList.contains('is-fullscreen')) {
-                ['width','height','left','top','transform','margin'].forEach(p => frame.style.removeProperty(p));
-                Object.assign(frame.style, {position:'absolute',inset:'0',width:'100%',height:'100%',maxWidth:'100%',maxHeight:'100%',margin:'0',transform:'none'});
-            }
-            window.dispatchEvent(new Event('resize'));
-        };
-        ['fullscreenchange','webkitfullscreenchange','orientationchange'].forEach(name => window.addEventListener(name, () => {
-            requestAnimationFrame(() => window.metubeResetPlayerLayout());
-            setTimeout(() => window.metubeResetPlayerLayout(), 150);
-            setTimeout(() => window.metubeResetPlayerLayout(), 350);
-        }, {passive:true}));
-
-        let feedObserver = null;
-        function setupFeedPaginationObserver() {
-            if (!('IntersectionObserver' in window)) return;
-            if (feedObserver) feedObserver.disconnect();
-            const sentinel = document.getElementById('feed-load-sentinel');
-            if (!sentinel) return;
-            feedObserver = new IntersectionObserver(entries => {
-                if (!entries.some(entry => entry.isIntersecting) || isLoadingMore || !homeFeedCursor) return;
-                if (activeTab !== 'home' || (document.getElementById('search-input')?.value || '').trim()) return;
-                isLoadingMore = true;
-                if (window.MeTubeBridge && typeof window.MeTubeBridge.loadMoreFeed === 'function') window.MeTubeBridge.loadMoreFeed(homeFeedCursor);
-                else isLoadingMore = false;
-            }, { root: null, rootMargin: '300px 0px', threshold: 0 });
-            feedObserver.observe(sentinel);
-        }
-
         // --- INIT ---
         const savedVoiceObj = geminiVoices.find(v => v.id === currentGeminiVoice);
         if (savedVoiceObj) document.getElementById('gemini-voice-label').innerText = savedVoiceObj.label;
