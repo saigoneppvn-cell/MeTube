@@ -343,6 +343,7 @@
             <div class="liquid-card rounded-3xl overflow-hidden">
                 <div id="player-frame-wrap" class="relative aspect-video bg-black overflow-hidden select-none">
                     <iframe id="yt-iframe" class="w-full h-full" src="about:blank" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
+                    <img id="player-poster" class="hidden absolute inset-0 z-10 w-full h-full object-cover pointer-events-none" alt="Ảnh xem trước video">
 
                     <!-- Vùng chạm trong suốt để hiện/ẩn thanh điều khiển (chạm 1 lần hiện, chạm lần 2 ẩn) -->
                     <div id="player-tap-layer" onclick="handlePlayerSurfaceTap(event)" class="absolute inset-0 z-20 cursor-pointer"></div>
@@ -1326,6 +1327,7 @@
         }
 
         function playVideo(id, title, channel, startSec = 0, publishedAt = '') {
+            window.metubePausePlayback?.();
             currentVideoChannel = channel || 'YouTube';
             window.meTubeCurrentVideoId = id;
             isVideoPlaying = true;
@@ -1334,6 +1336,9 @@
 
             document.getElementById('player-empty-state')?.classList.add('hidden');
             const frame = document.getElementById('yt-iframe');
+            const poster = document.getElementById('player-poster');
+            const selectedVideo = [...homeVideos, ...remoteSearchResults].find(v => v.id === id);
+            if (poster) { poster.src = selectedVideo?.thumbnailUrl || `https://img.youtube.com/vi/${id}/hqdefault.jpg`; poster.classList.remove('hidden'); }
             frame.src = `https://www.youtube.com/embed/${id}?start=${startSec}&autoplay=1&mute=1&controls=0&enablejsapi=1&rel=0&playsinline=1`;
             document.getElementById('player-title').innerText = title;
             document.getElementById('overlay-video-title').innerText = title;
@@ -1958,10 +1963,12 @@
                 updateTimelineUI(currSec, durSec);
             },
             onStreamReady() {
+                document.getElementById('player-poster')?.classList.add('hidden');
                 const frame = document.getElementById('yt-iframe');
                 if (frame) frame.style.visibility = 'hidden';
             },
             onPlaybackFallback() {
+                document.getElementById('player-poster')?.classList.add('hidden');
                 const frame = document.getElementById('yt-iframe');
                 if (!frame) return;
                 const id = window.meTubeCurrentVideoId;
