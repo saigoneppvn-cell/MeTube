@@ -3,6 +3,8 @@ package com.metube.app.youtube
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.search.SearchExtractor
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
@@ -13,6 +15,8 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.io.IOException
 import java.util.LinkedHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
 data class YouTubeSearchItem(
@@ -26,6 +30,8 @@ data class YouTubeSearchItem(
     val publishedAt: String = "",
     val channelId: String = ""
 )
+
+data class YouTubeFeedPage(val items: List<YouTubeSearchItem>, val nextCursor: String?)
 
 data class ResolvedYouTubeStream(
     val url: String,
@@ -70,6 +76,36 @@ class YouTubeExtractorRepository {
             while (SEARCH_CACHE.size > 16) SEARCH_CACHE.remove(SEARCH_CACHE.keys.first())
         }
         return results
+    }
+
+    fun searchPage(query: String, limit: Int = 20): YouTubeFeedPage {
+        val extractor = ServiceList.YouTube.getSearchExtractor(query)
+        extractor.fetchPage()
+        val page = extractor.initialPage
+        val items = page.items.filterIsInstance<StreamInfoItem>().take(limit.coerceIn(1, 20)).mapNotNull(::toSearchItem)
+        val cursor = page.nextPage?.let { next ->
+            val token = "feed-${CURSOR_SEQUENCE.incrementAndGet()}"
+            PAGE_SESSIONS[token] = SearchPageSession(extractor, next)
+            token
+        }
+        return YouTubeFeedPage(items, cursor)
+    }
+
+    fun loadMore(cursor: String, limit: Int = 20): YouTubeFeedPage {
+        val session = PAGE_SESSIONS.remove(cursor) ?: return YouTubeFeedPage(emptyList(), null)
+        val page = session.extractor.getPage(session.page)
+        val items = page.items.filterIsInstance<StreamInfoItem>().take(limit.coerceIn(1, 20)).mapNotNull(::toSearchItem)
+        val nextCursor = page.nextPage?.let { next ->
+            val token = "feed-${CURSOR_SEQUENCE.incrementAndGet()}"
+            PAGE_SESSIONS[token] = SearchPageSession(session.extractor, next)
+            token
+        }
+        return YouTubeFeedPage(items, nextCursor)
+    }
+
+    private fun toSearchItem(item: StreamInfoItem): YouTubeSearchItem? {
+        val id = VIDEO_ID.find(item.url)?.groupValues?.getOrNull(1) ?: return null
+        return YouTubeSearchItem(id, item.name, item.uploaderName.orEmpty(), item.thumbnails.firstOrNull()?.url.orEmpty(), item.url)
     }
 
     fun resolve(videoId: String): ResolvedYouTubeStream {
@@ -164,6 +200,9 @@ class YouTubeExtractorRepository {
     }
 
     private companion object {
+        private data class SearchPageSession(val extractor: SearchExtractor, val page: Page)
+        val PAGE_SESSIONS = ConcurrentHashMap<String, SearchPageSession>()
+        val CURSOR_SEQUENCE = AtomicLong(0L)
         val INIT_LOCK = Any()
         @Volatile var initialized = false
         val SEARCH_CACHE = LinkedHashMap<String, List<YouTubeSearchItem>>(16, 0.75f, true)
