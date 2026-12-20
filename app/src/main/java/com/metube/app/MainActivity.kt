@@ -176,6 +176,9 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         }
         if (isFullscreen == fullscreen) return
         isFullscreen = fullscreen
+        view.findViewById<ImageButton>(R.id.btn_player_fullscreen)?.setImageResource(
+            if (fullscreen) R.drawable.ic_apple_collapse else R.drawable.ic_apple_expand
+        )
         val controller = WindowCompat.getInsetsController(window, binding.root)
 
         if (fullscreen) {
