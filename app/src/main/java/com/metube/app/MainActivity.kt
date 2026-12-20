@@ -2,25 +2,34 @@ package com.metube.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.PopupMenu
 import android.widget.Toast
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
-import androidx.media3.common.VideoSize
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.metube.app.bridge.MeTubeBridge
 import com.metube.app.databinding.ActivityMainBinding
@@ -38,6 +47,19 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
     private var playerView: PlayerView? = null
     private var activeVideoId: String? = null
     private var dubbingEnabled = false
+    private var isFullscreen = false
+    private var selectedQuality = "auto"
+    private var selectedSpeed = 1.0f
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val progressRunnable = object : Runnable {
+        override fun run() {
+            dispatchPlaybackProgress()
+            if (player != null && !isFinishing && !isDestroyed) {
+                mainHandler.postDelayed(this, 500L)
+            }
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,8 +78,10 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
             settings.setSupportMultipleWindows(false)
             settings.mediaPlaybackRequiresUserGesture = false
             setOnScrollChangeListener { _, _, _, _, _ ->
-                playerView?.takeIf { it.visibility == View.VISIBLE }?.let { overlay ->
-                    placePlayerOverVideoFrame(overlay) { }
+                if (!isFullscreen) {
+                    playerView?.takeIf { it.visibility == View.VISIBLE }?.let { overlay ->
+                        placePlayerOverVideoFrame(overlay) { }
+                    }
                 }
             }
             webViewClient = object : WebViewClient() {
@@ -98,6 +122,100 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         Toast.makeText(this, "Đã dọn lịch sử và cache không hoạt động", Toast.LENGTH_SHORT).show()
     }
 
+    override fun onSetPlayerVisible(visible: Boolean) {
+        val view = playerView ?: return
+        if (!visible) {
+            if (isFullscreen) onSetFullscreen(false)
+            view.visibility = View.GONE
+            return
+        }
+        if (activeVideoId.isNullOrBlank()) return
+        if (isFullscreen) {
+            view.visibility = View.VISIBLE
+            view.bringToFront()
+        } else {
+            placePlayerOverVideoFrame(view) { }
+        }
+    }
+
+    override fun onSetVideoQuality(qualityId: String) {
+        val safeQuality = qualityId.takeIf {
+            it in setOf("auto", "1080p", "720p", "480p", "360p", "240p")
+        } ?: "auto"
+        selectedQuality = safeQuality
+        val exo = player ?: return
+        val maxHeight = when (safeQuality) {
+            "1080p" -> 1080
+            "720p" -> 720
+            "480p" -> 480
+            "360p" -> 360
+            "240p" -> 240
+            else -> Int.MAX_VALUE
+        }
+        val params = exo.trackSelectionParameters.buildUpon().apply {
+            if (maxHeight == Int.MAX_VALUE) {
+                clearVideoSizeConstraints()
+            } else {
+                setMaxVideoSize(Int.MAX_VALUE, maxHeight)
+            }
+        }.build()
+        exo.trackSelectionParameters = params
+        Log.d(TAG, "Applied quality cap=$safeQuality maxHeight=$maxHeight")
+    }
+
+    override fun onSetPlaybackSpeed(speed: Float) {
+        selectedSpeed = speed.coerceIn(0.25f, 2.0f)
+        player?.setPlaybackSpeed(selectedSpeed)
+        Log.d(TAG, "Applied playback speed=$selectedSpeed")
+    }
+
+    override fun onSetFullscreen(fullscreen: Boolean) {
+        val view = playerView ?: run {
+            isFullscreen = false
+            return
+        }
+        if (isFullscreen == fullscreen) return
+        isFullscreen = fullscreen
+        val controller = WindowCompat.getInsetsController(window, binding.root)
+
+        if (fullscreen) {
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            view.layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.TOP or Gravity.START
+            )
+            view.visibility = View.VISIBLE
+            view.alpha = 1f
+            view.bringToFront()
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            view.post {
+                if (!isFullscreen && view.visibility == View.VISIBLE) {
+                    placePlayerOverVideoFrame(view) { }
+                }
+            }
+        }
+
+        binding.webView.evaluateJavascript(
+            "window.MeTubeNative && window.MeTubeNative.onFullscreenChanged && " +
+                "window.MeTubeNative.onFullscreenChanged($fullscreen);",
+            null
+        )
+    }
+
+    override fun onSeekTo(positionSec: Long) {
+        player?.seekTo(positionSec.coerceAtLeast(0L) * 1000L)
+    }
+
+    override fun onSetPlaying(playing: Boolean) {
+        player?.playWhenReady = playing
+    }
+
     override fun onSearchResults(query: String, results: List<YouTubeSearchItem>) {
         val json = JSONArray()
         results.forEach { item ->
@@ -111,7 +229,8 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
             )
         }
         binding.webView.evaluateJavascript(
-            "window.MeTubeNative && window.MeTubeNative.onSearchResults(" + JSONObject.quote(query) + ", $json);",
+            "window.MeTubeNative && window.MeTubeNative.onSearchResults(" +
+                JSONObject.quote(query) + ", $json);",
             null
         )
     }
@@ -124,6 +243,8 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         stream: ResolvedYouTubeStream
     ) {
         val exo = player ?: ExoPlayer.Builder(this)
+            .setSeekBackIncrementMs(10_000L)
+            .setSeekForwardIncrementMs(10_000L)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(
                     DefaultHttpDataSource.Factory()
@@ -137,16 +258,26 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
                         )
                 )
             )
-            .build().also { created ->
-            created.addListener(object : Player.Listener {
-                override fun onVideoSizeChanged(videoSize: VideoSize) {
-                    if (videoSize.width > 0 && videoSize.height > 0) {
-                        Log.d(TAG, "Video dimensions received: ${videoSize.width}x${videoSize.height}; waiting for first rendered frame")
+            .build()
+            .also { created ->
+                created.addListener(object : Player.Listener {
+                    override fun onVideoSizeChanged(videoSize: VideoSize) {
+                        if (videoSize.width > 0 && videoSize.height > 0) {
+                            Log.d(TAG, "Video dimensions: ${videoSize.width}x${videoSize.height}")
+                        }
                     }
-                }
-            })
-            player = created
-        }
+
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        dispatchPlaybackProgress()
+                    }
+
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        dispatchPlaybackProgress()
+                    }
+                })
+                player = created
+            }
+
         val view = playerView ?: LayoutInflater.from(this)
             .inflate(R.layout.player_overlay, binding.root, false)
             .findViewById<PlayerView>(R.id.nativePlayerView)
@@ -154,8 +285,9 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
                 playerView = created
                 created.player = exo
                 created.useController = true
-                created.setShutterBackgroundColor(Color.TRANSPARENT)
+                created.setShutterBackgroundColor(Color.BLACK)
                 created.alpha = 0f
+                bindNativeOverlayControls(created)
                 (binding.root as FrameLayout).addView(
                     created,
                     FrameLayout.LayoutParams(1, 1, Gravity.TOP or Gravity.START)
@@ -173,17 +305,59 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
             .setMimeType(mime)
             .build()
 
-        // Keep the existing iframe visible and muted native playback until the
-        // TextureView reports an actual video frame. This avoids a black/audio-only screen.
         exo.volume = 0f
+        exo.setPlaybackSpeed(selectedSpeed)
+        onSetVideoQuality(selectedQuality)
         exo.removeListener(renderedFrameListener)
         exo.addListener(renderedFrameListener)
-        placePlayerOverVideoFrame(view) {
+
+        if (isFullscreen) {
             exo.setMediaItem(mediaItem, startSec * 1000L)
             exo.prepare()
             exo.playWhenReady = true
+        } else {
+            placePlayerOverVideoFrame(view) {
+                exo.setMediaItem(mediaItem, startSec * 1000L)
+                exo.prepare()
+                exo.playWhenReady = true
+            }
         }
-        Log.d(TAG, "Media3 preparing videoId=$videoId mime=$mime quality=${stream.quality}; source=H264-preferred")
+        mainHandler.removeCallbacks(progressRunnable)
+        mainHandler.post(progressRunnable)
+        Log.d(TAG, "Media3 preparing videoId=$videoId mime=$mime quality=${stream.quality}")
+    }
+
+    private fun bindNativeOverlayControls(view: PlayerView) {
+        view.findViewById<ImageButton>(R.id.btn_player_fullscreen)?.setOnClickListener {
+            onSetFullscreen(!isFullscreen)
+        }
+        view.findViewById<ImageButton>(R.id.btn_player_settings)?.setOnClickListener { anchor ->
+            showNativeSettingsMenu(anchor)
+        }
+    }
+
+    private fun showNativeSettingsMenu(anchor: View) {
+        val rootMenu = PopupMenu(this, anchor)
+        val qualitySub = rootMenu.menu.addSubMenu("Chất lượng ($selectedQuality)")
+        listOf("auto", "1080p", "720p", "480p", "360p", "240p").forEachIndexed { index, quality ->
+            val label = if (quality == "auto") "Tự động" else quality
+            qualitySub.add(1, 100 + index, index, label).setOnMenuItemClickListener {
+                onSetVideoQuality(quality)
+                Toast.makeText(this, "Giới hạn chất lượng: $label", Toast.LENGTH_SHORT).show()
+                true
+            }
+        }
+
+        val speedSub = rootMenu.menu.addSubMenu("Tốc độ (${selectedSpeed}x)")
+        listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f).forEachIndexed { index, speed ->
+            val label = if (speed == 1.0f) "1× (Chuẩn)" else "${speed}×"
+            speedSub.add(2, 200 + index, index, label).setOnMenuItemClickListener {
+                onSetPlaybackSpeed(speed)
+                Toast.makeText(this, "Tốc độ: $label", Toast.LENGTH_SHORT).show()
+                true
+            }
+        }
+        rootMenu.show()
     }
 
     private val renderedFrameListener = object : Player.Listener {
@@ -228,11 +402,24 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         }
     }
 
+    private fun dispatchPlaybackProgress() {
+        val exo = player ?: return
+        val position = (exo.currentPosition.coerceAtLeast(0L) / 1000L)
+        val duration = if (exo.duration > 0L && exo.duration != androidx.media3.common.C.TIME_UNSET) {
+            exo.duration / 1000L
+        } else {
+            0L
+        }
+        val js = "window.MeTubeNative && window.MeTubeNative.onPlaybackProgress && " +
+            "window.MeTubeNative.onPlaybackProgress($position, $duration, ${exo.isPlaying});"
+        binding.webView.evaluateJavascript(js, null)
+    }
+
     override fun onExtractionError(action: String, message: String) {
         Log.e(TAG, "YouTube $action failed: $message")
         val safeMessage = JSONObject.quote(message.take(180))
         binding.webView.evaluateJavascript(
-            "if (typeof showToast === 'function') showToast($safeMessage, '⚠️');",
+            "if (typeof showToast === 'function') showToast($safeMessage, '⚠');",
             null
         )
     }
@@ -243,8 +430,6 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
                 "var r=e.getBoundingClientRect();return JSON.stringify([r.left,r.top,r.width,r.height]);})()"
         ) { raw ->
             try {
-                // evaluateJavascript returns a JSON-encoded value; unwrap the string
-                // before parsing the rectangle. Parsing raw directly left PlayerView at 1x1.
                 val decoded = JSONTokener(raw).nextValue()
                 val rect = if (decoded is String) JSONArray(decoded) else decoded as JSONArray
                 val density = resources.displayMetrics.density
@@ -277,7 +462,6 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         }
     }
 
-
     private fun clearInactiveMediaCache() {
         val mediaCache = File(cacheDir, "metube-media")
         val activeKey = activeVideoId
@@ -290,7 +474,16 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         }
     }
 
+    override fun onBackPressed() {
+        if (isFullscreen) {
+            onSetFullscreen(false)
+            return
+        }
+        super.onBackPressed()
+    }
+
     override fun onDestroy() {
+        mainHandler.removeCallbacks(progressRunnable)
         if (::bridge.isInitialized) bridge.shutdown()
         playerView?.player = null
         player?.removeListener(renderedFrameListener)
@@ -307,5 +500,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         super.onDestroy()
     }
 
-    private companion object { const val TAG = "MeTube" }
+    private companion object {
+        const val TAG = "MeTube"
+    }
 }
