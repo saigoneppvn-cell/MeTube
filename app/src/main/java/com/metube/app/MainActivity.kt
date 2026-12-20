@@ -111,7 +111,6 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         val request = AuthorizationRequest.builder()
             .setRequestedScopes(
                 listOf(
-                    Scope(YOUTUBE_READONLY_SCOPE),
                     Scope("openid"),
                     Scope("https://www.googleapis.com/auth/userinfo.email"),
                     Scope("https://www.googleapis.com/auth/userinfo.profile")
@@ -167,7 +166,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
 
     private fun acceptGoogleAuthorization(accessToken: String?) {
         if (accessToken.isNullOrBlank()) {
-            showGoogleAuthError("Google chưa cấp quyền YouTube. Vui lòng thử lại.")
+            showGoogleAuthError("Google chưa cấp quyền đăng nhập. Vui lòng thử lại.")
             return
         }
         youtubeAccessToken = accessToken
@@ -195,7 +194,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
                         "window.MeTubeNative && window.MeTubeNative.onGoogleAccountChanged($account);",
                         null
                     )
-                    Toast.makeText(this, "Đã cấp quyền YouTube thành công", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Đăng nhập Google thành công", Toast.LENGTH_SHORT).show()
                 }
             } catch (error: Exception) {
                 youtubeAccessToken = null
@@ -218,7 +217,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_AUTHORIZE_YOUTUBE) return
         if (resultCode != RESULT_OK || data == null) {
-            showGoogleAuthError("Bạn chưa cấp quyền truy cập YouTube.")
+            showGoogleAuthError("Bạn chưa cấp quyền đăng nhập Google.")
             return
         }
         try {
@@ -642,6 +641,5 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
     private companion object {
         const val TAG = "MeTube"
         const val REQUEST_AUTHORIZE_YOUTUBE = 9201
-        const val YOUTUBE_READONLY_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
     }
 }
