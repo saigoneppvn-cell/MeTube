@@ -136,6 +136,9 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
 
     override fun onPlayVideo(videoId: String, title: String, channel: String, startSec: Int) {
         activeVideoId = videoId
+        player?.stop()
+        player?.clearMediaItems()
+        playerView?.apply { alpha = 0f; visibility = View.GONE }
         Log.d(TAG, "Extracting YouTube stream id=$videoId start=$startSec")
     }
 
@@ -305,6 +308,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         startSec: Int,
         stream: ResolvedYouTubeStream
     ) {
+        if (videoId != activeVideoId) return
         val exo = player ?: ExoPlayer.Builder(this)
             .setSeekBackIncrementMs(10_000L)
             .setSeekForwardIncrementMs(10_000L)
