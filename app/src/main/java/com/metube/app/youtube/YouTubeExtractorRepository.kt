@@ -11,7 +11,9 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.io.IOException
+import java.util.LinkedHashMap
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
 data class YouTubeSearchItem(
     val id: String,
@@ -23,13 +25,11 @@ data class YouTubeSearchItem(
 
 data class ResolvedYouTubeStream(
     val url: String,
-    val mimeType: String
+    val mimeType: String,
+    val quality: String
 )
 
-/**
- * NewPipeExtractor access is always invoked from Dispatchers.IO by MeTubeBridge.
- * The extractor is initialized once with an OkHttp-backed downloader.
- */
+/** NewPipeExtractor is initialized once; network work is called from Dispatchers.IO. */
 class YouTubeExtractorRepository {
 
     init {
@@ -42,11 +42,14 @@ class YouTubeExtractorRepository {
     }
 
     fun search(query: String, limit: Int = 20): List<YouTubeSearchItem> {
+        val key = query.trim().lowercase()
+        synchronized(SEARCH_CACHE) { SEARCH_CACHE[key]?.let { return it } }
+
         val extractor = ServiceList.YouTube.getSearchExtractor(query)
         extractor.fetchPage()
-        return extractor.initialPage.items
+        val results = extractor.initialPage.items
             .filterIsInstance<StreamInfoItem>()
-            .take(limit.coerceIn(1, 30))
+            .take(limit.coerceIn(1, 20))
             .mapNotNull { item ->
                 val id = VIDEO_ID.find(item.url)?.groupValues?.getOrNull(1) ?: return@mapNotNull null
                 YouTubeSearchItem(
@@ -57,33 +60,58 @@ class YouTubeExtractorRepository {
                     videoUrl = item.url
                 )
             }
+
+        synchronized(SEARCH_CACHE) {
+            SEARCH_CACHE[key] = results
+            while (SEARCH_CACHE.size > 16) SEARCH_CACHE.remove(SEARCH_CACHE.keys.first())
+        }
+        return results
     }
 
     fun resolve(videoId: String): ResolvedYouTubeStream {
         require(VIDEO_ID_ONLY.matches(videoId)) { "Video ID YouTube không hợp lệ" }
+        synchronized(STREAM_CACHE) { STREAM_CACHE[videoId]?.let { return it } }
+
         val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
 
-        // Prefer adaptive manifests; they preserve separate audio/video tracks.
-        info.hlsUrl?.takeIf { it.isNotBlank() }?.let {
-            return ResolvedYouTubeStream(it, "application/x-mpegURL")
-        }
-        info.dashMpdUrl?.takeIf { it.isNotBlank() }?.let {
-            return ResolvedYouTubeStream(it, "application/dash+xml")
+        // Prefer a single muxed stream: one request, one decoder, lower startup cost,
+        // and guaranteed audio + picture in the same media resource.
+        val progressive = info.videoStreams
+            .asSequence()
+            .filter { !it.isVideoOnly && it.isUrl }
+            .minByOrNull { stream ->
+                val height = stream.height
+                if (height in 240..480) abs(height - 360) else 1000 + abs(height - 360)
+            }
+
+        val resolved = if (progressive != null) {
+            ResolvedYouTubeStream(
+                url = progressive.content,
+                mimeType = progressive.format?.mimeType?.takeIf { it.isNotBlank() } ?: "video/mp4",
+                quality = progressive.resolution
+            )
+        } else {
+            // Adaptive fallback only when YouTube exposes no muxed audio/video stream.
+            val manifest = info.dashMpdUrl?.takeIf { it.isNotBlank() }
+                ?: info.hlsUrl?.takeIf { it.isNotBlank() }
+                ?: throw IOException("YouTube không trả về luồng có cả hình và tiếng")
+            val mime = if (manifest == info.dashMpdUrl) "application/dash+xml" else "application/x-mpegURL"
+            ResolvedYouTubeStream(manifest, mime, "adaptive")
         }
 
-        // Fallback to a progressive stream containing both audio and video.
-        val progressive = info.videoStreams.firstOrNull { !it.isVideoOnly && it.isUrl }
-            ?: info.videoStreams.firstOrNull { it.isUrl }
-            ?: throw IOException("YouTube không trả về luồng phát tương thích")
-        val mime = progressive.format?.mimeType?.takeIf { it.isNotBlank() } ?: "video/mp4"
-        return ResolvedYouTubeStream(progressive.content, mime)
+        synchronized(STREAM_CACHE) {
+            STREAM_CACHE[videoId] = resolved
+            while (STREAM_CACHE.size > 24) STREAM_CACHE.remove(STREAM_CACHE.keys.first())
+        }
+        return resolved
     }
 
     private class OkHttpExtractorDownloader : Downloader() {
         private val client = OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(20, TimeUnit.SECONDS)
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(18, TimeUnit.SECONDS)
+            .writeTimeout(12, TimeUnit.SECONDS)
+            .callTimeout(25, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
             .build()
@@ -122,6 +150,8 @@ class YouTubeExtractorRepository {
     private companion object {
         val INIT_LOCK = Any()
         @Volatile var initialized = false
+        val SEARCH_CACHE = LinkedHashMap<String, List<YouTubeSearchItem>>(16, 0.75f, true)
+        val STREAM_CACHE = LinkedHashMap<String, ResolvedYouTubeStream>(24, 0.75f, true)
         val VIDEO_ID = Regex("(?:v=|youtu\\.be/|/shorts/|/embed/)([A-Za-z0-9_-]{11})")
         val VIDEO_ID_ONLY = Regex("^[A-Za-z0-9_-]{11}$")
     }
