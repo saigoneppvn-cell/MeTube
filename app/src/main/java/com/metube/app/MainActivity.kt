@@ -8,12 +8,12 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
+import android.app.Activity
 import com.metube.app.bridge.MeTubeBridge
 import com.metube.app.databinding.ActivityMainBinding
 import java.io.File
 
-class MainActivity : AppCompatActivity(), MeTubeBridge.Callbacks {
+class MainActivity : Activity(), MeTubeBridge.Callbacks {
     private lateinit var binding: ActivityMainBinding
     private var activeVideoId: String? = null
     private var dubbingEnabled = false
