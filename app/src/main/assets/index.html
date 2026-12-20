@@ -1286,12 +1286,10 @@
         }
 
         window.metubePausePlayback = function() {
-            isVideoPlaying = false;
             postYouTubeCommand('pauseVideo');
             if (window.MeTubeBridge && typeof window.MeTubeBridge.setPlaying === 'function') window.MeTubeBridge.setPlaying(false);
             if (typeof stopGeminiDubbing === 'function') stopGeminiDubbing();
             if (window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') window.speechSynthesis.cancel();
-            updatePlayPauseIcon();
         };
 
         function togglePlayPause() {
@@ -1558,6 +1556,12 @@
         });
 
         // --- HISTORY ---
+        window.clearLocalWatchHistory = function() {
+            historyItems = [];
+            safeSet('yt_dub_history', '[]');
+            renderHistory();
+        };
+
         function renderHistory() {
             const list = document.getElementById('history-list');
             if (!list) return;
