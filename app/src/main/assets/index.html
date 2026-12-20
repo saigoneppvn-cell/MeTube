@@ -477,61 +477,6 @@
                 <h1 class="text-[28px] font-extrabold tracking-tight text-gray-900">Cài đặt</h1>
             </div>
 
-            <!-- Tài khoản Google -->
-            <div class="space-y-1.5">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-gray-500 px-1">Tài khoản</p>
-                <div class="liquid-glass rounded-3xl p-4 space-y-3.5">
-                    <!-- Chưa đăng nhập -->
-                    <button id="google-signed-out-view" type="button" onclick="signInWithGoogle()" class="w-full flex items-center justify-between gap-2 py-0.5 text-left active:opacity-75 transition">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <div class="w-8 h-8 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
-                            </div>
-                            <span class="text-[14px] font-semibold text-gray-900 whitespace-nowrap">Đăng nhập Google</span>
-                        </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <span class="text-[13px] font-medium text-accent whitespace-nowrap">Kết nối</span>
-                            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
-                        </div>
-                    </button>
-
-                    <!-- Đã đăng nhập -->
-                    <div id="google-signed-in-view" class="hidden space-y-3.5">
-                        <div class="flex items-center justify-between gap-2.5">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <img id="google-avatar" src="" alt="Avatar" class="w-8 h-8 rounded-xl object-cover bg-accent-soft shrink-0">
-                                <div class="min-w-0">
-                                    <p id="google-display-name" class="text-[14px] font-semibold text-gray-900 truncate">Tài khoản Google</p>
-                                    <p id="google-email" class="text-[11px] text-gray-500 truncate"></p>
-                                </div>
-                            </div>
-                            <button type="button" onclick="syncGoogleAccount()" class="w-8 h-8 rounded-xl bg-accent-soft text-accent flex items-center justify-center active:scale-90 transition shrink-0" title="Đồng bộ">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
-                            </button>
-                        </div>
-
-                        <div class="h-px bg-gray-200/70"></div>
-
-                        <button type="button" onclick="toggleNotificationsPref()" class="w-full flex items-center justify-between gap-2 text-left">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <div class="w-8 h-8 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
-                                </div>
-                                <span class="text-[14px] font-semibold text-gray-900 whitespace-nowrap">Thông báo</span>
-                            </div>
-                            <div id="notif-pref-switch" class="ios-switch on"></div>
-                        </button>
-
-                        <div class="h-px bg-gray-200/70"></div>
-
-                        <button type="button" onclick="signOutGoogle()" class="w-full flex items-center justify-between gap-2 py-0.5 text-left active:opacity-75 transition">
-                            <span class="text-[14px] font-medium text-red-500">Đăng xuất</span>
-                            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
             <!-- Gemini API -->
             <div class="space-y-1.5">
                 <p class="text-[11px] font-bold uppercase tracking-wider text-gray-500 px-1">Gemini API</p>
@@ -695,7 +640,7 @@
             <div class="flex items-center justify-between px-1">
                 <div>
                     <h3 class="text-[16px] font-bold text-gray-900">Thông báo</h3>
-                    <p class="text-[11px] text-gray-500">Cập nhật mới từ tài khoản Google & kênh đăng ký</p>
+                    <p class="text-[11px] text-gray-500">Cập nhật video và kênh theo dõi</p>
                 </div>
                 <button type="button" onclick="closeNotificationsModal()" class="w-8 h-8 rounded-full bg-white/85 text-gray-600 flex items-center justify-center active:scale-95 transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -830,12 +775,9 @@
         let currentChannelPage = '';
         let subscribedChannels = [];
         let recentSearches = [];
-        let googleAccount = null;
-        let notificationsEnabled = safeGet('yt_dub_notif_enabled') !== 'false';
 
         try { subscribedChannels = JSON.parse(safeGet('yt_dub_subscribed') || '[]'); } catch (e) { subscribedChannels = []; }
         try { recentSearches = JSON.parse(safeGet('yt_dub_recent_searches') || '[]'); } catch (e) { recentSearches = []; }
-        try { googleAccount = JSON.parse(safeGet('yt_dub_google_account') || 'null'); } catch (e) { googleAccount = null; }
 
         let historyItems = [];
         try { historyItems = JSON.parse(safeGet('yt_dub_history') || '[]'); } catch (e) { historyItems = []; }
@@ -903,77 +845,10 @@
             }
         }
 
-        // --- GOOGLE ACCOUNT SYNC (ĐỀ XUẤT & THÔNG BÁO) ---
-        function updateGoogleAccountUI() {
-            const outView = document.getElementById('google-signed-out-view');
-            const inView = document.getElementById('google-signed-in-view');
-            const avatar = document.getElementById('google-avatar');
-            const nameEl = document.getElementById('google-display-name');
-            const emailEl = document.getElementById('google-email');
-            const notifSwitch = document.getElementById('notif-pref-switch');
-
-            if (notifSwitch) notifSwitch.classList.toggle('on', notificationsEnabled);
-
-            if (googleAccount && (googleAccount.email || googleAccount.name)) {
-                outView?.classList.add('hidden');
-                outView?.classList.remove('flex');
-                inView?.classList.remove('hidden');
-                if (avatar) {
-                    avatar.src = googleAccount.photoUrl || 'https://www.gravatar.com/avatar/?d=mp&s=128';
-                }
-                if (nameEl) nameEl.innerText = googleAccount.name || 'Tài khoản Google';
-                if (emailEl) emailEl.innerText = googleAccount.email || 'Đã đồng bộ YouTube';
-            } else {
-                outView?.classList.remove('hidden');
-                outView?.classList.add('flex');
-                inView?.classList.add('hidden');
-            }
-        }
-
-        function signInWithGoogle() {
-            if (window.MeTubeBridge && typeof window.MeTubeBridge.signInGoogle === 'function') {
-                window.MeTubeBridge.signInGoogle();
-                showToast('Đang mở đăng nhập Google...', '🔐');
-            } else {
-                showToast('Hãy mở trên app Android để đăng nhập Google', 'ℹ️');
-            }
-        }
-
-        function syncGoogleAccount() {
-            if (window.MeTubeBridge && typeof window.MeTubeBridge.syncAccount === 'function') {
-                window.MeTubeBridge.syncAccount();
-            }
-            requestHomeFeed(true);
-            showToast('Đang đồng bộ đề xuất & thông báo...', '🔄');
-        }
-
-        function signOutGoogle() {
-            googleAccount = null;
-            safeRemove('yt_dub_google_account');
-            notifications = [];
-            updateNotifDot();
-            updateGoogleAccountUI();
-            if (window.MeTubeBridge && typeof window.MeTubeBridge.signOutGoogle === 'function') {
-                window.MeTubeBridge.signOutGoogle();
-            }
-            showToast('Đã đăng xuất tài khoản Google', '👋');
-            requestHomeFeed(true);
-        }
-
-        function toggleNotificationsPref() {
-            notificationsEnabled = !notificationsEnabled;
-            safeSet('yt_dub_notif_enabled', String(notificationsEnabled));
-            updateGoogleAccountUI();
-            if (window.MeTubeBridge && typeof window.MeTubeBridge.setNotificationsEnabled === 'function') {
-                window.MeTubeBridge.setNotificationsEnabled(notificationsEnabled);
-            }
-            showToast(notificationsEnabled ? 'Đã bật thông báo video mới' : 'Đã tắt thông báo video mới', '🔔');
-        }
-
         function updateNotifDot() {
             const dot = document.getElementById('notif-dot');
             if (!dot) return;
-            const hasUnread = notificationsEnabled && notifications.some(n => !n.read);
+            const hasUnread = notifications.some(n => !n.read);
             dot.classList.toggle('hidden', !hasUnread);
         }
 
@@ -983,10 +858,8 @@
             if (!notifications.length) {
                 list.innerHTML = `
                     <div class="py-8 px-4 text-center space-y-2">
-                        <p class="text-[13px] font-semibold text-gray-700">${googleAccount ? 'Chưa có thông báo mới' : 'Đăng nhập Google để đồng bộ thông báo'}</p>
-                        <p class="text-[11px] text-gray-500">Video mới từ kênh đã đăng ký sẽ hiển thị tại đây.</p>
-                        ${googleAccount ? '' : `<button type="button" onclick="closeNotificationsModal(); switchTab('settings');" class="mt-2 px-4 py-1.5 rounded-full bg-accent text-white text-[12px] font-semibold active:scale-95 transition">Mở Cài đặt</button>`}
-                    </div>`;
+                        <p class="text-[13px] font-semibold text-gray-700">Chưa có thông báo mới</p>
+                        <p class="text-[11px] text-gray-500">Video mới từ kênh đã đăng ký sẽ hiển thị tại đây.</p></div>`;
                 return;
             }
             list.innerHTML = notifications.map(n => `
@@ -1029,7 +902,7 @@
                 }                // Fallback sang hàm search sẵn có trong bản Kotlin cũ để luôn lấy video thật
                 if (typeof window.MeTubeBridge.search === 'function') {
                     const fallbackQuery = currentCategory === 'Tất cả'
-                        ? (googleAccount ? 'recommended for you' : 'trending youtube vietnam')
+                        ? 'trending youtube vietnam'
                         : currentCategory;
                     window.MeTubeBridge.search(fallbackQuery);
                     return;
@@ -2006,22 +1879,6 @@
                 homeVideos = (results || []).map(normalizeVideoItem);
                 renderVideos();
             },
-            onGoogleAccountChanged(account) {
-                if (account && (account.email || account.name)) {
-                    googleAccount = {
-                        name: account.name || 'Tài khoản Google',
-                        email: account.email || '',
-                        photoUrl: account.photoUrl || ''
-                    };
-                    safeSet('yt_dub_google_account', JSON.stringify(googleAccount));
-                    showToast(`Đã đăng nhập: ${googleAccount.name}`, '✅');
-                } else {
-                    googleAccount = null;
-                    safeRemove('yt_dub_google_account');
-                }
-                updateGoogleAccountUI();
-                requestHomeFeed(true);
-            },
             onNotifications(items) {
                 notifications = Array.isArray(items) ? items.map(n => ({ ...n, read: Boolean(n.read) })) : [];
                 updateNotifDot();
@@ -2168,7 +2025,6 @@
         if (savedVoiceObj) document.getElementById('gemini-voice-label').innerText = savedVoiceObj.label;
         updateSourceLangUI();
         updatePlayerSettingsUI();
-        updateGoogleAccountUI();
         updateNotifDot();
         updateSearchClearBtn();
         updateRangeFill(document.getElementById('orig-vol-slider'), 'orig-vol-val');
