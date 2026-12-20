@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Outline
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -13,6 +14,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -248,6 +250,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
 
     override fun onSetPlaying(playing: Boolean) {
         player?.playWhenReady = playing
+        if (!playing) player?.pause()
     }
 
     override fun onSearchResults(query: String, results: List<YouTubeSearchItem>) {
@@ -324,6 +327,12 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
                 created.player = exo
                 created.useController = true
                 created.setShutterBackgroundColor(Color.BLACK)
+                created.clipToOutline = true
+                created.outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, 16f * resources.displayMetrics.density)
+                    }
+                }
                 created.alpha = 0f
                 bindNativeOverlayControls(created)
                 (binding.root as FrameLayout).addView(
@@ -519,6 +528,17 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
             return
         }
         super.onBackPressed()
+    }
+
+    override fun onPause() {
+        if (::binding.isInitialized) binding.webView.evaluateJavascript("window.metubePausePlayback && window.metubePausePlayback();", null)
+        player?.pause()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        player?.pause()
+        super.onStop()
     }
 
     override fun onDestroy() {
