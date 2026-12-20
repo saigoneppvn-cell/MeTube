@@ -593,7 +593,8 @@
 
         function playVideo(id, title, channel, startSec = 0) {
             currentVideoChannel = channel;
-            window.meTubeCurrentVideoId = id;\n            document.getElementById('yt-iframe').src = 'about:blank';
+            window.meTubeCurrentVideoId = id;
+            document.getElementById('yt-iframe').src = 'about:blank';
             document.getElementById('player-title').innerText = title;
             document.getElementById('player-channel').innerText = channel;
 
