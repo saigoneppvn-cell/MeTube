@@ -115,7 +115,21 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         startSec: Int,
         stream: ResolvedYouTubeStream
     ) {
-        val exo = player ?: ExoPlayer.Builder(this).build().also { created ->
+        val exo = player ?: ExoPlayer.Builder(this)
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(
+                    DefaultHttpDataSource.Factory()
+                        .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+                        .setAllowCrossProtocolRedirects(true)
+                        .setDefaultRequestProperties(
+                            mapOf(
+                                "Referer" to "https://www.youtube.com/",
+                                "Origin" to "https://www.youtube.com"
+                            )
+                        )
+                )
+            )
+            .build().also { created ->
             created.addListener(object : Player.Listener {
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
                     if (videoSize.width > 0 && videoSize.height > 0) {
@@ -161,7 +175,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
             exo.prepare()
             exo.playWhenReady = true
         }
-        Log.d(TAG, "Media3 preparing videoId=$videoId mime=$mime quality=${stream.quality}")
+        Log.d(TAG, "Media3 preparing videoId=$videoId mime=$mime quality=${stream.quality}; source=H264-preferred")
     }
 
     private val renderedFrameListener = object : Player.Listener {
