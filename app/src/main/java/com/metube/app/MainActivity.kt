@@ -193,7 +193,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
             view.bringToFront()
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             view.post {
                 if (!isFullscreen && view.visibility == View.VISIBLE) {
                     placePlayerOverVideoFrame(view) { }
