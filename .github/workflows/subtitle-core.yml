@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -22,8 +25,13 @@ jobs:
         run: gradle :subtitle-core:test
       - name: Assemble debug APK
         run: gradle :app:assembleDebug
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: metube-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK to GitHub Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          TAG="debug-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "$APK" \
+            --title "MeTube Debug Build #${GITHUB_RUN_NUMBER}" \
+            --notes "Automated debug APK. Commit: ${GITHUB_SHA}"
