@@ -563,18 +563,20 @@
             renderVideos();
         }
 
+        let remoteSearchResults = [];
         function renderVideos() {
             const q = (document.getElementById('search-input')?.value || '').toLowerCase();
             const list = document.getElementById('video-list');
             if (!list) return;
-            const filtered = videos.filter(v =>
+            const sourceVideos = q && remoteSearchResults.length ? remoteSearchResults : videos;
+            const filtered = sourceVideos.filter(v =>
                 (currentCategory === 'Tất cả' || v.category === currentCategory) &&
                 (v.title.toLowerCase().includes(q) || v.channel.toLowerCase().includes(q))
             );
             list.innerHTML = filtered.map(v => `
                 <div onclick="playVideo('${v.id}', decodeURIComponent('${safeEncode(v.title)}'), decodeURIComponent('${safeEncode(v.channel)}'), 0)" class="liquid-card rounded-3xl overflow-hidden cursor-pointer active:scale-[0.985] transition">
                     <div class="relative aspect-video bg-gray-100">
-                        <img src="https://img.youtube.com/vi/${v.id}/hqdefault.jpg" alt="${escapeHtml(v.title)}" class="w-full h-full object-cover">
+                        <img src="${v.thumbnailUrl || `https://img.youtube.com/vi/${v.id}/hqdefault.jpg`}" alt="${escapeHtml(v.title)}" class="w-full h-full object-cover">
                         <span class="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-accent text-white text-[10px] font-bold shadow">AI Dub</span>
                         <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-white/90 text-gray-900 text-[10px] font-bold">${escapeHtml(v.duration)}</span>
                     </div>
@@ -601,6 +603,7 @@
             if (historyItems.length > 30) historyItems.pop();
             safeSet('yt_dub_history', JSON.stringify(historyItems));
 
+            if (window.MeTubeBridge) window.MeTubeBridge.playVideo(id, title, channel, startSec);
             switchTab('player');
         }
 
@@ -653,6 +656,7 @@
             safeSet('yt_dub_history', '[]');
             renderHistory();
             showToast('Đã xóa toàn bộ lịch sử', '🧹');
+            if (window.MeTubeBridge) window.MeTubeBridge.clearHistory();
         }
 
         // --- CHANNEL HOMEPAGE ---
@@ -788,6 +792,7 @@
                 btn.className = 'px-3 py-1.5 rounded-full text-[11px] font-bold bg-white/80 text-gray-600 whitespace-nowrap active:scale-95 transition';
                 showToast('Đã tắt lồng tiếng', '🔇');
             }
+            if (window.MeTubeBridge) window.MeTubeBridge.toggleDub(dubbingEnabled);
         }
 
         let dubPanelExpanded = true;
@@ -952,6 +957,55 @@
             if (found) document.getElementById('gemini-voice-label').innerText = found.label;
             closeVoiceModal();
             showToast('Đã chọn giọng: ' + voiceId, '🎙️');
+        }
+
+        // --- Native Android bridge callbacks (visual design remains unchanged) ---
+        window.MeTubeNative = {
+            onSearchResults(query, results) {
+                const current = (document.getElementById('search-input')?.value || '').trim();
+                if (current.toLowerCase() !== String(query || '').toLowerCase()) return;
+                remoteSearchResults = (results || []).map(item => ({
+                    id: item.id,
+                    title: item.title || 'Video YouTube',
+                    channel: item.channel || 'YouTube',
+                    category: 'Tất cả',
+                    duration: 'YouTube',
+                    views: 'Kết quả tìm kiếm',
+                    thumbnailUrl: item.thumbnailUrl || ''
+                }));
+                renderVideos();
+                if (!remoteSearchResults.length) showToast('Không tìm thấy video phù hợp', '🔎');
+            },
+            onStreamReady() {
+                const frame = document.getElementById('yt-iframe');
+                if (frame) frame.style.visibility = 'hidden';
+            },
+            onExtractionError(action, message) {
+                const frame = document.getElementById('yt-iframe');
+                if (frame) frame.style.visibility = 'visible';
+                if (typeof showToast === 'function') showToast(message || 'Không thể kết nối YouTube', '⚠️');
+            }
+        };
+
+        let nativeSearchTimer = null;
+        const nativeSearchInput = document.getElementById('search-input');
+        if (nativeSearchInput) {
+            nativeSearchInput.addEventListener('input', () => {
+                clearTimeout(nativeSearchTimer);
+                remoteSearchResults = [];
+                const query = nativeSearchInput.value.trim();
+                if (query.length < 2) return;
+                nativeSearchTimer = setTimeout(() => {
+                    if (window.MeTubeBridge) window.MeTubeBridge.search(query);
+                }, 500);
+            });
+            nativeSearchInput.addEventListener('keydown', event => {
+                if (event.key === 'Enter') {
+                    clearTimeout(nativeSearchTimer);
+                    const query = nativeSearchInput.value.trim();
+                    if (query.length >= 2 && window.MeTubeBridge) window.MeTubeBridge.search(query);
+                }
+            });
         }
 
         // --- INIT ---
