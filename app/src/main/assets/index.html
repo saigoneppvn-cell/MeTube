@@ -329,6 +329,7 @@
 
             <!-- Danh sách video đề xuất thật từ YouTube -->
             <div id="video-list" class="space-y-3.5 pb-4"></div>
+            <div id="feed-load-sentinel" class="h-2" aria-hidden="true"></div>
         </section>
 
         <!-- TAB 2: TRÌNH PHÁT -->
@@ -718,6 +719,8 @@
         let remoteSuggestions = [];
         let isSearchPending = false;
         let isFeedLoading = false;
+        let homeFeedCursor = null;
+        let isLoadingMore = false;
         let feedErrorMessage = '';
         let notifications = [];
 
@@ -903,6 +906,8 @@
         // --- REQUEST REAL YOUTUBE HOME FEED ---
         function requestHomeFeed(force = false) {
             isFeedLoading = true;
+            isLoadingMore = false;
+            homeFeedCursor = null;
             feedErrorMessage = '';
             renderVideos();
 
@@ -1122,7 +1127,8 @@
             });
             const q = (document.getElementById('search-input')?.value || '').trim();
             if (!q) {
-                requestHomeFeed(false);
+                setupFeedPaginationObserver();
+        requestHomeFeed(false);
             } else {
                 renderVideos();
             }
@@ -1897,9 +1903,21 @@
 
         window.MeTubeNative = {
             onHomeFeed(results) {
-                isFeedLoading = false;
-                feedErrorMessage = '';
+                isFeedLoading = false; feedErrorMessage = '';
                 homeVideos = (results || []).map(normalizeVideoItem);
+                renderVideos();
+            },
+            onHomeFeedPage(results, cursor) {
+                isFeedLoading = false; isLoadingMore = false; feedErrorMessage = '';
+                homeVideos = (results || []).map(normalizeVideoItem);
+                homeFeedCursor = cursor || null;
+                renderVideos();
+            },
+            onMoreFeedPage(results, cursor) {
+                isLoadingMore = false;
+                const known = new Set(homeVideos.map(v => v.id));
+                (results || []).map(normalizeVideoItem).forEach(v => { if (v.id && !known.has(v.id)) { known.add(v.id); homeVideos.push(v); } });
+                homeFeedCursor = cursor || null;
                 renderVideos();
             },
             onNotifications(items) {
@@ -1958,7 +1976,8 @@
                     renderVideos();
                 }
                 if (action === 'playVideo') this.onPlaybackFallback();
-                if (action === 'loadHomeFeed') {
+                if (action === 'loadMoreFeed') isLoadingMore = false;
+                if (action === 'loadHomeFeed' || action === 'homeFeed') {
                     isFeedLoading = false;
                     feedErrorMessage = message || 'Không thể tải video đề xuất từ YouTube.';
                     renderVideos();
@@ -2063,6 +2082,22 @@
             setTimeout(() => window.metubeResetPlayerLayout(), 150);
             setTimeout(() => window.metubeResetPlayerLayout(), 350);
         }, {passive:true}));
+
+        let feedObserver = null;
+        function setupFeedPaginationObserver() {
+            if (!('IntersectionObserver' in window)) return;
+            if (feedObserver) feedObserver.disconnect();
+            const sentinel = document.getElementById('feed-load-sentinel');
+            if (!sentinel) return;
+            feedObserver = new IntersectionObserver(entries => {
+                if (!entries.some(entry => entry.isIntersecting) || isLoadingMore || !homeFeedCursor) return;
+                if (activeTab !== 'home' || (document.getElementById('search-input')?.value || '').trim()) return;
+                isLoadingMore = true;
+                if (window.MeTubeBridge && typeof window.MeTubeBridge.loadMoreFeed === 'function') window.MeTubeBridge.loadMoreFeed(homeFeedCursor);
+                else isLoadingMore = false;
+            }, { root: null, rootMargin: '300px 0px', threshold: 0 });
+            feedObserver.observe(sentinel);
+        }
 
         // --- INIT ---
         const savedVoiceObj = geminiVoices.find(v => v.id === currentGeminiVoice);
