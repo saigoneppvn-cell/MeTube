@@ -99,7 +99,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
             )
         }
         binding.webView.evaluateJavascript(
-            "window.MeTubeNative && window.MeTubeNative.onSearchResults($json);",
+            "window.MeTubeNative && window.MeTubeNative.onSearchResults(" + JSONObject.quote(query) + ", $json);",
             null
         )
     }
