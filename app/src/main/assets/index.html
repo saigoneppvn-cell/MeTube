@@ -25,6 +25,8 @@
         }
 
         #player-frame-wrap {
+            border-radius: 16px 16px 0 0;
+            clip-path: inset(0 round 16px 16px 0 0);
             position: relative;
             width: 100%;
             max-width: 100%;
@@ -35,6 +37,15 @@
         }
 
         #player-frame-wrap:not(.is-fullscreen) #yt-iframe {
+            position: absolute !important;
+            inset: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+            max-width: 100% !important;
+            max-height: 100% !important;
+            margin: 0 !important;
+            transform: none !important;
+            object-fit: contain;
             position: absolute !important;
             inset: 0 !important;
             width: 100% !important;
