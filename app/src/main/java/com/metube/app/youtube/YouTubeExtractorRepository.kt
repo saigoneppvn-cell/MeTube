@@ -20,7 +20,11 @@ data class YouTubeSearchItem(
     val title: String,
     val channel: String,
     val thumbnailUrl: String,
-    val videoUrl: String
+    val videoUrl: String,
+    val duration: String = "",
+    val views: String = "",
+    val publishedAt: String = "",
+    val channelId: String = ""
 )
 
 data class ResolvedYouTubeStream(
