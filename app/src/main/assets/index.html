@@ -1,0 +1,2068 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>YouTube AI Dubbing • Liquid Glass iOS 26</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #007AFF;
+            --accent-soft: rgba(0, 122, 255, 0.14);
+            --bg-gradient: linear-gradient(155deg, #e8f2ff 0%, #f5f9ff 48%, #dcebff 100%);
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            color: #111827;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .liquid-glass {
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+            transform: translateZ(0);
+            will-change: transform;
+        }
+
+        .liquid-glass-dark {
+            background: rgba(18, 18, 22, 0.56);
+            backdrop-filter: blur(18px) saturate(180%);
+            -webkit-backdrop-filter: blur(18px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28);
+        }
+
+        .liquid-card {
+            background: rgba(255, 255, 255, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+            transform: translateZ(0);
+        }
+
+        .text-accent { color: var(--accent) !important; }
+        .bg-accent { background-color: var(--accent) !important; }
+        .bg-accent-soft { background-color: var(--accent-soft) !important; }
+        .border-accent { border-color: var(--accent) !important; }
+
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; animation: fadeSlide 0.22s ease-out; }
+
+        @keyframes fadeSlide {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* iOS Range Slider */
+        input[type="range"].ios-range {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.12);
+            outline: none;
+        }
+        input[type="range"].ios-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2px solid var(--accent);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+            cursor: pointer;
+        }
+        input[type="range"].ios-range::-moz-range-thumb {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2px solid var(--accent);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+            cursor: pointer;
+        }
+
+        /* Video Timeline Slider (Apple Liquid Glass style) */
+        input[type="range"].video-timeline {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.34);
+            outline: none;
+            cursor: pointer;
+            transition: height 0.15s ease;
+        }
+        input[type="range"].video-timeline:active {
+            height: 6px;
+        }
+        input[type="range"].video-timeline::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+            cursor: pointer;
+        }
+        input[type="range"].video-timeline::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border: none;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+            cursor: pointer;
+        }
+
+        /* Hide scrollbars cleanly */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @keyframes sheetUp {
+            from { opacity: 0; transform: translateY(28px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .sheet-animate { animation: sheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+
+        @keyframes popDown {
+            from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .suggest-animate { animation: popDown 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+
+        /* Skeleton shimmer for loading real YouTube feed */
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .skeleton {
+            background: linear-gradient(90deg, rgba(255,255,255,0.45) 25%, rgba(255,255,255,0.85) 50%, rgba(255,255,255,0.45) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.3s ease-in-out infinite;
+        }
+
+        /* Hiệu ứng thu gọn / mở rộng mượt mà cho bảng Gemini AI */
+        .dub-panel-body {
+            display: grid;
+            grid-template-rows: 1fr;
+            opacity: 1;
+            margin-top: 16px;
+            transition: grid-template-rows 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, margin-top 0.25s ease;
+        }
+        .dub-panel-body.collapsed {
+            grid-template-rows: 0fr;
+            opacity: 0;
+            margin-top: 0;
+            pointer-events: none;
+        }
+        .dub-panel-inner {
+            overflow: hidden;
+        }
+
+        /* Player in-frame overlay (chuẩn YouTube + Apple Liquid Glass) */
+        #player-overlay-controls {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+            background: linear-gradient(
+                to bottom,
+                rgba(0, 0, 0, 0.56) 0%,
+                rgba(0, 0, 0, 0.14) 30%,
+                rgba(0, 0, 0, 0.14) 68%,
+                rgba(0, 0, 0, 0.72) 100%
+            );
+        }
+        #player-overlay-controls.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Fullscreen mode (hoạt động cả trong trình duyệt và WebView) */
+        body.is-player-fullscreen {
+            overflow: hidden;
+        }
+        #player-frame-wrap.is-fullscreen {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 80 !important;
+            width: 100vw !important;
+            height: 100dvh !important;
+            height: 100vh !important;
+            aspect-ratio: auto !important;
+            border-radius: 0 !important;
+            background: #000 !important;
+        }
+
+        /* iOS Toggle Switch */
+        .ios-switch {
+            position: relative;
+            width: 44px;
+            height: 26px;
+            border-radius: 999px;
+            background: rgba(120, 120, 128, 0.24);
+            transition: background 0.22s ease;
+            flex-shrink: 0;
+        }
+        .ios-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .ios-switch.on {
+            background: var(--accent);
+        }
+        .ios-switch.on::after {
+            transform: translateX(18px);
+        }
+    </style>
+</head>
+<body class="pb-28">
+
+    <div id="app-shell" class="max-w-md mx-auto min-h-screen px-4 pt-4">
+
+        <!-- TAB 1: KHÁM PHÁ (VIDEO ĐỀ XUẤT THẬT TỪ YOUTUBE) -->
+        <section id="tab-home" class="tab-panel active space-y-4">
+            <div class="flex items-center justify-between pt-1 gap-2">
+                <div class="min-w-0">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-accent">Liquid Glass • AI Dub</p>
+                    <h1 class="text-[28px] font-extrabold tracking-tight text-gray-900 leading-tight">Khám phá</h1>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="openNotificationsModal()" class="relative w-10 h-10 rounded-full liquid-glass flex items-center justify-center text-gray-700 active:scale-95 transition" title="Thông báo">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+                        <span id="notif-dot" class="hidden absolute top-2 right-2.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white"></span>
+                    </button>
+                    <button type="button" onclick="openUrlModal()" class="w-10 h-10 rounded-full liquid-glass flex items-center justify-center text-accent active:scale-95 transition" title="Dán link YouTube">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Thanh tìm kiếm + Gợi ý theo thời gian thực (iOS 26 Liquid Glass) -->
+            <div id="search-container" class="relative z-30">
+                <div class="liquid-glass rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 focus-within:ring-2 focus-within:ring-[#007AFF]/25 transition">
+                    <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/></svg>
+                    <input id="search-input" type="text" autocomplete="off" placeholder="Tìm video YouTube hoặc từ khóa..." class="w-full bg-transparent text-[14px] text-gray-900 placeholder-gray-400 outline-none">
+                    <button id="search-clear-btn" type="button" onclick="clearSearchInput()" class="hidden w-5 h-5 rounded-full bg-gray-400/25 text-gray-600 flex items-center justify-center shrink-0 active:scale-90 transition" aria-label="Xóa từ khóa">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <!-- Dropdown gợi ý tìm kiếm -->
+                <div id="search-suggestions" class="hidden absolute left-0 right-0 top-[calc(100%+8px)] rounded-3xl overflow-hidden shadow-xl z-50 suggest-animate border border-white/95" style="background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(22px) saturate(180%); -webkit-backdrop-filter: blur(22px) saturate(180%);">
+                    <div id="search-suggestions-list" class="divide-y divide-gray-200/60 max-h-72 overflow-y-auto no-scrollbar"></div>
+                </div>
+            </div>
+
+            <!-- Bộ lọc chủ đề -->
+            <div id="category-bar" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                <button type="button" onclick="setCategory('Tất cả')" class="cat-btn px-4 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition bg-accent text-white shadow-sm">Tất cả</button>
+                <button type="button" onclick="setCategory('Công nghệ')" class="cat-btn px-4 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition liquid-glass text-gray-700">Công nghệ</button>
+                <button type="button" onclick="setCategory('Podcast')" class="cat-btn px-4 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition liquid-glass text-gray-700">Podcast</button>
+                <button type="button" onclick="setCategory('Khoa học')" class="cat-btn px-4 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition liquid-glass text-gray-700">Khoa học</button>
+            </div>
+
+            <!-- Danh sách video đề xuất thật từ YouTube -->
+            <div id="video-list" class="space-y-3.5 pb-4"></div>
+        </section>
+
+        <!-- TAB 2: TRÌNH PHÁT -->
+        <section id="tab-player" class="tab-panel space-y-4">
+            <div class="flex items-center justify-between pt-1">
+                <h1 class="text-[26px] font-extrabold tracking-tight text-gray-900">Trình phát</h1>
+                <button type="button" onclick="exportSrtFile()" class="px-3 py-1.5 rounded-full liquid-glass text-[12px] font-semibold text-accent whitespace-nowrap active:scale-95 transition">Xuất .SRT</button>
+            </div>
+
+            <!-- Video Player (Cài đặt, Timeline & Fullscreen tích hợp ngay TRONG khung video kiểu YouTube) -->
+            <div class="liquid-card rounded-3xl overflow-hidden">
+                <div id="player-frame-wrap" class="relative aspect-video bg-black overflow-hidden select-none">
+                    <iframe id="yt-iframe" class="w-full h-full" src="about:blank" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
+
+                    <!-- Vùng chạm trong suốt để hiện/ẩn thanh điều khiển (chạm 1 lần hiện, chạm lần 2 ẩn) -->
+                    <div id="player-tap-layer" onclick="handlePlayerSurfaceTap(event)" class="absolute inset-0 z-20 cursor-pointer"></div>
+
+                    <!-- Trạng thái chưa chọn video -->
+                    <div id="player-empty-state" class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/95 text-center px-6 gap-2.5">
+                        <div class="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-white/90">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/></svg>
+                        </div>
+                        <p class="text-[13px] font-semibold text-white/90">Chọn một video từ Khám phá để phát</p>
+                        <button type="button" onclick="switchTab('home')" class="px-4 py-1.5 rounded-full bg-accent text-white text-[12px] font-semibold active:scale-95 transition">Mở Khám phá</button>
+                    </div>
+
+                    <!-- Overlay điều khiển TRONG khung video (hoạt động cả khung thường & Fullscreen) -->
+                    <div id="player-overlay-controls" onclick="handleOverlayBackgroundTap(event)" class="absolute inset-0 z-40 flex flex-col justify-between p-3 sm:p-4">
+                        <!-- Hàng trên: Tiêu đề (khi fullscreen) + Nút Cài đặt (Chất lượng/Tốc độ) -->
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <button id="fs-back-btn" type="button" onclick="event.stopPropagation(); setFullscreenState(false);" class="hidden w-9 h-9 rounded-full liquid-glass-dark text-white items-center justify-center active:scale-95 transition shrink-0" title="Quay về khung cũ">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+                                </button>
+                                <span id="overlay-video-title" class="hidden text-white text-[13px] sm:text-[15px] font-semibold truncate drop-shadow"></span>
+                            </div>
+                            <button type="button" onclick="event.stopPropagation(); openPlayerSettingsModal();" class="liquid-glass-dark h-8 sm:h-9 px-2.5 sm:px-3 rounded-full text-white inline-flex items-center gap-1.5 text-[11px] sm:text-[12px] font-semibold active:scale-95 transition shrink-0" title="Chất lượng & tốc độ phát">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                </svg>
+                                <span id="player-settings-badge">Tự động • 1×</span>
+                            </button>
+                        </div>
+
+                        <!-- Hàng giữa: Tua lùi 10s • Play/Pause • Tua tới 10s -->
+                        <div class="flex items-center justify-center gap-6 sm:gap-10 pointer-events-none">
+                            <button type="button" onclick="event.stopPropagation(); seekRelative(-10);" class="pointer-events-auto w-10 h-10 rounded-full liquid-glass-dark text-white flex items-center justify-center active:scale-90 transition" title="Tua lùi 10 giây">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/></svg>
+                            </button>
+                            <button type="button" id="overlay-play-btn" onclick="event.stopPropagation(); togglePlayPause();" class="pointer-events-auto w-14 h-14 rounded-full liquid-glass-dark text-white flex items-center justify-center active:scale-90 transition" title="Phát / Tạm dừng">
+                                <svg id="overlay-play-icon" class="w-7 h-7" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M6.75 5.25a.75.75 0 01.75-.75H9a.75.75 0 01.75.75v13.5a.75.75 0 01-.75.75H7.5a.75.75 0 01-.75-.75V5.25zm7.5 0A.75.75 0 0115 4.5h1.5a.75.75 0 01.75.75v13.5a.75.75 0 01-.75.75H15a.75.75 0 01-.75-.75V5.25z"/>
+                                </svg>
+                            </button>
+                            <button type="button" onclick="event.stopPropagation(); seekRelative(10);" class="pointer-events-auto w-10 h-10 rounded-full liquid-glass-dark text-white flex items-center justify-center active:scale-90 transition" title="Tua tới 10 giây">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l6-6m0 0l-6-6m6 6H9a6 6 0 000 12h3"/></svg>
+                            </button>
+                        </div>
+
+                        <!-- Hàng dưới: Timeline + Thời gian + Nút Fullscreen / Thu nhỏ -->
+                        <div class="space-y-1.5" onclick="event.stopPropagation();">
+                            <div class="flex items-center gap-2.5">
+                                <span id="timeline-current" class="text-[11px] font-semibold text-white tabular-nums w-9 text-left shrink-0">0:00</span>
+                                <input id="video-timeline-slider" type="range" min="0" max="100" value="0" step="1" class="video-timeline flex-1" oninput="handleTimelineScrub(this.value)" onchange="handleTimelineCommit(this.value)">
+                                <span id="timeline-duration" class="text-[11px] font-semibold text-white/80 tabular-nums w-9 text-right shrink-0">0:00</span>
+                                <button id="player-fullscreen-btn" type="button" onclick="togglePlayerFullscreen()" class="w-8 h-8 rounded-full liquid-glass-dark text-white flex items-center justify-center active:scale-90 transition shrink-0" title="Toàn màn hình / Thu nhỏ" aria-label="Toàn màn hình">
+                                    <svg id="player-fullscreen-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 9V6a2 2 0 012-2h3m6 0h3a2 2 0 012 2v3m0 6v3a2 2 0 01-2 2h-3m-6 0H6a2 2 0 01-2-2v-3"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Thông tin video gọn gàng bên dưới (không đặt nút cài đặt/fullscreen ở ngoài nữa) -->
+                <div class="px-4 py-3.5 space-y-1">
+                    <h2 id="player-title" class="text-[16px] font-bold text-gray-900 leading-snug">Chưa chọn video</h2>
+                    <div class="flex items-center gap-1.5 text-[12px] text-gray-500 flex-wrap">
+                        <button type="button" id="player-channel-btn" onclick="openChannelPage(currentVideoChannel)" class="inline-flex items-center gap-0.5 font-semibold text-accent hover:opacity-80 active:scale-[0.98] transition truncate max-w-[200px]">
+                            <span id="player-channel" class="truncate">YouTube</span>
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+                        </button>
+                        <span id="player-published-wrap" class="hidden shrink-0">• <span id="player-published-text"></span></span>
+                    </div>
+                </div>
+
+                <!-- Phụ đề ẩn để hệ thống ngầm tự nhận diện nội dung -->
+                <div class="hidden" aria-hidden="true">
+                    <p id="sub-en"></p>
+                    <p id="sub-vi"></p>
+                </div>
+            </div>
+
+            <!-- Bảng điều khiển lồng tiếng Gemini -->
+            <div class="liquid-glass rounded-3xl p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <div onclick="toggleDubPanel()" class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer select-none">
+                        <div class="w-8 h-8 rounded-2xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-[14px] font-bold text-gray-900 truncate whitespace-nowrap">Gemini AI Lồng Tiếng</h3>
+                            <button type="button" id="dub-lang-btn" onclick="event.stopPropagation(); openLangModal()" class="inline-flex items-center gap-0.5 max-w-full text-[11px] text-gray-500 hover:text-accent active:opacity-70 transition whitespace-nowrap overflow-hidden leading-tight text-left" title="Chọn ngôn ngữ phụ đề gốc">
+                                <span id="dub-lang-label" class="truncate whitespace-nowrap">Tự động → Tiếng Việt</span>
+                                <svg class="w-3 h-3 shrink-0 opacity-70" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" id="dub-toggle-btn" onclick="toggleDubbing()" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-accent text-white shadow-sm whitespace-nowrap active:scale-95 transition">Đang bật</button>
+                        <button type="button" id="dub-collapse-btn" onclick="toggleDubPanel()" aria-expanded="true" title="Thu gọn / Mở rộng" class="w-8 h-8 rounded-full bg-white/80 border border-white/90 text-gray-600 flex items-center justify-center active:scale-95 transition">
+                            <svg id="dub-collapse-chevron" class="w-4 h-4 rotate-180 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="dub-panel-body" class="dub-panel-body">
+                    <div class="dub-panel-inner space-y-4">
+                        <div class="space-y-3">
+                            <div>
+                                <div class="flex justify-between text-[12px] font-medium text-gray-600 mb-1">
+                                    <span>Âm lượng gốc</span>
+                                    <span id="orig-vol-val">25%</span>
+                                </div>
+                                <input id="orig-vol-slider" type="range" min="0" max="100" value="25" class="ios-range" oninput="updateRangeFill(this, 'orig-vol-val')">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[12px] font-medium text-gray-600 mb-1">
+                                    <span>Âm lượng lồng tiếng</span>
+                                    <span id="dub-vol-val">90%</span>
+                                </div>
+                                <input id="dub-vol-slider" type="range" min="0" max="100" value="90" class="ios-range" oninput="updateRangeFill(this, 'dub-vol-val')">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: LỊCH SỬ -->
+        <section id="tab-library" class="tab-panel space-y-4">
+            <div class="flex items-center justify-between pt-1 gap-2">
+                <h1 class="text-[28px] font-extrabold tracking-tight text-gray-900">Lịch sử</h1>
+                <button type="button" onclick="clearAllHistory()" class="px-3.5 py-1.5 rounded-full liquid-glass text-[12px] font-semibold text-red-500 whitespace-nowrap active:scale-95 transition">Xóa tất cả</button>
+            </div>
+            <p class="text-[12px] text-gray-500 -mt-2">Chạm vào video để phát tiếp đúng đoạn đang xem dở.</p>
+
+            <div id="history-list" class="space-y-3 pb-4"></div>
+        </section>
+
+        <!-- TAB 4: CÀI ĐẶT -->
+        <section id="tab-settings" class="tab-panel space-y-4">
+            <div class="pt-1">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-accent">YouTube AI Dubbing</p>
+                <h1 class="text-[28px] font-extrabold tracking-tight text-gray-900">Cài đặt</h1>
+            </div>
+
+            <!-- Tài khoản Google -->
+            <div class="space-y-1.5">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-gray-500 px-1">Tài khoản</p>
+                <div class="liquid-glass rounded-3xl p-4 space-y-3.5">
+                    <!-- Chưa đăng nhập -->
+                    <button id="google-signed-out-view" type="button" onclick="signInWithGoogle()" class="w-full flex items-center justify-between gap-2 py-0.5 text-left active:opacity-75 transition">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
+                            </div>
+                            <span class="text-[14px] font-semibold text-gray-900 whitespace-nowrap">Đăng nhập Google</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="text-[13px] font-medium text-accent whitespace-nowrap">Kết nối</span>
+                            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+                        </div>
+                    </button>
+
+                    <!-- Đã đăng nhập -->
+                    <div id="google-signed-in-view" class="hidden space-y-3.5">
+                        <div class="flex items-center justify-between gap-2.5">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <img id="google-avatar" src="" alt="Avatar" class="w-8 h-8 rounded-xl object-cover bg-accent-soft shrink-0">
+                                <div class="min-w-0">
+                                    <p id="google-display-name" class="text-[14px] font-semibold text-gray-900 truncate">Tài khoản Google</p>
+                                    <p id="google-email" class="text-[11px] text-gray-500 truncate"></p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="syncGoogleAccount()" class="w-8 h-8 rounded-xl bg-accent-soft text-accent flex items-center justify-center active:scale-90 transition shrink-0" title="Đồng bộ">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                            </button>
+                        </div>
+
+                        <div class="h-px bg-gray-200/70"></div>
+
+                        <button type="button" onclick="toggleNotificationsPref()" class="w-full flex items-center justify-between gap-2 text-left">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="w-8 h-8 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+                                </div>
+                                <span class="text-[14px] font-semibold text-gray-900 whitespace-nowrap">Thông báo</span>
+                            </div>
+                            <div id="notif-pref-switch" class="ios-switch on"></div>
+                        </button>
+
+                        <div class="h-px bg-gray-200/70"></div>
+
+                        <button type="button" onclick="signOutGoogle()" class="w-full flex items-center justify-between gap-2 py-0.5 text-left active:opacity-75 transition">
+                            <span class="text-[14px] font-medium text-red-500">Đăng xuất</span>
+                            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gemini API -->
+            <div class="space-y-1.5">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-gray-500 px-1">Gemini API</p>
+                <div class="liquid-glass rounded-3xl p-4 space-y-3.5">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="w-8 h-8 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"/></svg>
+                                </div>
+                                <span class="text-[14px] font-semibold text-gray-900 whitespace-nowrap">API Key</span>
+                            </div>
+                            <span id="api-key-status" class="text-[11px] font-semibold text-gray-500">Chưa lưu</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input id="api-key-input" type="password" placeholder="Dán Gemini API Key..." class="flex-1 bg-white/85 border border-white rounded-2xl px-3 py-2 text-[13px] outline-none text-gray-900">
+                            <button type="button" id="api-key-btn" onclick="toggleSaveApiKey()" class="px-3.5 py-2 rounded-2xl bg-accent text-white text-[13px] font-semibold whitespace-nowrap active:scale-95 transition">Lưu</button>
+                        </div>
+                    </div>
+
+                    <div class="h-px bg-gray-200/70"></div>
+
+                    <!-- Giọng nói Gemini (Liquid Glass Picker) -->
+                    <button type="button" onclick="openVoiceModal()" class="w-full flex items-center justify-between gap-2 py-0.5 text-left active:opacity-75 transition">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/></svg>
+                            </div>
+                            <span class="text-[14px] font-semibold text-gray-900 whitespace-nowrap">Giọng nói Gemini</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span id="gemini-voice-label" class="text-[13px] font-medium text-accent whitespace-nowrap">Kore (Tự nhiên)</span>
+                            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mã nguồn GitHub -->
+            <div class="space-y-1.5">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-gray-500 px-1">Mã nguồn GitHub</p>
+                <div class="liquid-glass rounded-3xl divide-y divide-gray-200/70">
+                    <div class="px-4 py-3 flex items-center justify-between">
+                        <span class="text-[14px] font-medium text-gray-900">Phiên bản</span>
+                        <span class="text-[13px] text-gray-500 font-semibold">v1.5.0</span>
+                    </div>
+                    <button type="button" onclick="showToast('Đang chạy phiên bản mới nhất!', '✅')" class="w-full px-4 py-3 flex items-center justify-between active:bg-white/60 transition">
+                        <span class="text-[14px] font-medium text-accent">Kiểm tra cập nhật</span>
+                        <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- TRANG CHỦ KÊNH (LIQUID GLASS) -->
+        <section id="tab-channel" class="tab-panel space-y-4">
+            <div class="flex items-center justify-between pt-1 gap-2">
+                <button type="button" onclick="goBackFromChannel()" class="inline-flex items-center gap-1 pl-2.5 pr-3.5 py-1.5 rounded-full liquid-glass text-[13px] font-semibold text-accent whitespace-nowrap active:scale-95 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+                    <span>Quay lại</span>
+                </button>
+                <span class="text-[12px] font-semibold text-gray-500">Trang chủ kênh</span>
+            </div>
+
+            <!-- Thẻ thông tin kênh -->
+            <div class="liquid-glass rounded-3xl p-4 space-y-3.5">
+                <div class="flex items-center gap-3.5">
+                    <div id="channel-page-avatar" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#007AFF] to-[#5AC8FA] text-white text-[22px] font-extrabold flex items-center justify-center shrink-0 shadow-sm">YT</div>
+                    <div class="min-w-0 flex-1">
+                        <h2 id="channel-page-name" class="text-[19px] font-extrabold text-gray-900 leading-tight truncate">Kênh YouTube</h2>
+                        <p id="channel-page-meta" class="text-[12px] text-gray-500 mt-0.5 truncate">@YouTubeChannel</p>
+                    </div>
+                </div>
+                <p id="channel-page-bio" class="text-[13px] text-gray-600 leading-relaxed"></p>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="channel-sub-btn" onclick="toggleSubscribeChannel()" class="flex-1 py-2.5 px-4 rounded-2xl bg-accent text-white text-[13px] font-semibold shadow-sm active:scale-[0.98] transition whitespace-nowrap">Đăng ký</button>
+                    <a id="channel-yt-link" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-2xl bg-white/85 border border-white text-gray-800 text-[13px] font-semibold active:scale-[0.98] transition whitespace-nowrap">
+                        <span>YouTube</span>
+                        <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Danh sách video của kênh -->
+            <div class="space-y-3 pb-4">
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="text-[14px] font-bold text-gray-900">Video của kênh</h3>
+                    <span id="channel-videos-count" class="text-[12px] font-semibold text-gray-500">0 video</span>
+                </div>
+                <div id="channel-videos-list" class="space-y-3.5"></div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Bottom Tab Bar (Liquid Glass) -->
+    <nav class="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md liquid-glass rounded-3xl px-2 py-2 flex items-center justify-around z-40">
+        <button type="button" onclick="switchTab('home')" data-tab="home" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-2xl text-accent transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955a1.126 1.126 0 011.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75"/></svg>
+            <span class="text-[10px] font-semibold">Khám phá</span>
+        </button>
+        <button type="button" onclick="switchTab('player')" data-tab="player" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-2xl text-gray-500 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112z"/></svg>
+            <span class="text-[10px] font-semibold">Trình phát</span>
+        </button>
+        <button type="button" onclick="switchTab('library')" data-tab="library" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-2xl text-gray-500 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[10px] font-semibold">Lịch sử</span>
+        </button>
+        <button type="button" onclick="switchTab('settings')" data-tab="settings" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-2xl text-gray-500 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <span class="text-[10px] font-semibold">Cài đặt</span>
+        </button>
+    </nav>
+
+    <!-- Toast thông báo (Liquid Glass trắng sáng) -->
+    <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-[110] liquid-glass px-4 py-2.5 rounded-full flex items-center gap-2 text-[13px] font-semibold text-gray-900 shadow-lg whitespace-nowrap">
+        <span id="toast-icon">✨</span>
+        <span id="toast-msg">Thông báo</span>
+    </div>
+
+    <!-- Modal Cài đặt phát video: Chất lượng & Tốc độ (Liquid Glass iOS 26) -->
+    <div id="player-settings-modal" class="hidden fixed inset-0 z-[95] flex items-end justify-center p-3 bg-white/25 backdrop-blur-md" onclick="if(event.target === this) closePlayerSettingsModal()">
+        <div class="w-full max-w-md liquid-glass rounded-3xl p-4 space-y-4 sheet-animate">
+            <div class="w-10 h-1 rounded-full bg-gray-300/90 mx-auto"></div>
+            <div class="flex items-center justify-between px-1">
+                <div>
+                    <h3 class="text-[16px] font-bold text-gray-900">Cài đặt phát video</h3>
+                    <p class="text-[11px] text-gray-500">Tùy chỉnh chất lượng & tốc độ phát</p>
+                </div>
+                <button type="button" onclick="closePlayerSettingsModal()" class="w-8 h-8 rounded-full bg-white/85 text-gray-600 flex items-center justify-center active:scale-95 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Chất lượng video -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between px-1">
+                    <span class="text-[12px] font-bold uppercase tracking-wider text-gray-500">Chất lượng hình ảnh</span>
+                    <span id="quality-current-label" class="text-[12px] font-semibold text-accent">Tự động</span>
+                </div>
+                <div id="quality-options-grid" class="grid grid-cols-3 gap-2"></div>
+            </div>
+
+            <div class="h-px bg-gray-200/70"></div>
+
+            <!-- Tốc độ phát -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between px-1">
+                    <span class="text-[12px] font-bold uppercase tracking-wider text-gray-500">Tốc độ phát</span>
+                    <span id="speed-current-label" class="text-[12px] font-semibold text-accent">1× (Chuẩn)</span>
+                </div>
+                <div id="speed-options-list" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Thông báo YouTube (Liquid Glass iOS 26) -->
+    <div id="notifications-modal" class="hidden fixed inset-0 z-50 flex items-end justify-center p-3 bg-white/25 backdrop-blur-md" onclick="if(event.target === this) closeNotificationsModal()">
+        <div class="w-full max-w-md liquid-glass rounded-3xl p-4 space-y-3 sheet-animate">
+            <div class="w-10 h-1 rounded-full bg-gray-300/90 mx-auto"></div>
+            <div class="flex items-center justify-between px-1">
+                <div>
+                    <h3 class="text-[16px] font-bold text-gray-900">Thông báo</h3>
+                    <p class="text-[11px] text-gray-500">Cập nhật mới từ tài khoản Google & kênh đăng ký</p>
+                </div>
+                <button type="button" onclick="closeNotificationsModal()" class="w-8 h-8 rounded-full bg-white/85 text-gray-600 flex items-center justify-center active:scale-95 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div id="notifications-list" class="space-y-2 max-h-[55vh] overflow-y-auto no-scrollbar"></div>
+        </div>
+    </div>
+
+    <!-- Modal Dán link YouTube (Liquid Glass) -->
+    <div id="url-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/30 backdrop-blur-sm" onclick="if(event.target === this) closeUrlModal()">
+        <div class="w-full max-w-sm liquid-glass rounded-3xl p-5 space-y-3 sheet-animate">
+            <h3 class="text-[17px] font-bold text-gray-900">Phát từ link YouTube</h3>
+            <input id="custom-yt-url" type="url" placeholder="https://www.youtube.com/watch?v=..." class="w-full bg-white/90 border border-white rounded-2xl px-3.5 py-2.5 text-[14px] outline-none text-gray-900">
+            <div class="flex gap-2 justify-end pt-1">
+                <button type="button" onclick="closeUrlModal()" class="px-4 py-2 rounded-2xl bg-white/80 text-gray-700 text-[13px] font-semibold">Hủy</button>
+                <button type="button" onclick="loadCustomUrl()" class="px-4 py-2 rounded-2xl bg-accent text-white text-[13px] font-semibold">Phát ngay</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cửa sổ chọn giọng nói Gemini (Liquid Glass iOS 26) -->
+    <div id="voice-modal" class="hidden fixed inset-0 z-50 flex items-end justify-center p-3 bg-white/25 backdrop-blur-md" onclick="if(event.target === this) closeVoiceModal()">
+        <div class="w-full max-w-md liquid-glass rounded-3xl p-4 space-y-3 sheet-animate">
+            <div class="w-10 h-1 rounded-full bg-gray-300/90 mx-auto"></div>
+            <div class="flex items-center justify-between px-1">
+                <div>
+                    <h3 class="text-[16px] font-bold text-gray-900">Giọng nói Gemini</h3>
+                    <p class="text-[11px] text-gray-500">Chọn giọng đọc AI lồng tiếng</p>
+                </div>
+                <button type="button" onclick="closeVoiceModal()" class="w-8 h-8 rounded-full bg-white/85 text-gray-600 flex items-center justify-center active:scale-95 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div id="voice-options-list" class="space-y-2 max-h-[55vh] overflow-y-auto no-scrollbar"></div>
+        </div>
+    </div>
+
+    <!-- Cửa sổ chọn ngôn ngữ phụ đề gốc (Liquid Glass iOS 26) -->
+    <div id="lang-modal" class="hidden fixed inset-0 z-50 flex items-end justify-center p-3 bg-white/25 backdrop-blur-md" onclick="if(event.target === this) closeLangModal()">
+        <div class="w-full max-w-md liquid-glass rounded-3xl p-4 space-y-3 sheet-animate">
+            <div class="w-10 h-1 rounded-full bg-gray-300/90 mx-auto"></div>
+            <div class="flex items-center justify-between px-1">
+                <div>
+                    <h3 class="text-[16px] font-bold text-gray-900">Ngôn ngữ phụ đề gốc</h3>
+                    <p class="text-[11px] text-gray-500">Tự động nhận diện hoặc chọn theo video</p>
+                </div>
+                <button type="button" onclick="closeLangModal()" class="w-8 h-8 rounded-full bg-white/85 text-gray-600 flex items-center justify-center active:scale-95 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="bg-white/75 border border-white/90 rounded-2xl px-3 py-2 flex items-center gap-2">
+                <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/></svg>
+                <input id="lang-search-input" type="text" oninput="renderLangModal()" placeholder="Tìm ngôn ngữ..." class="w-full bg-transparent text-[13px] text-gray-900 placeholder-gray-400 outline-none">
+            </div>
+            <div id="lang-options-list" class="space-y-2 max-h-[52vh] overflow-y-auto no-scrollbar"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- STATE (KHÔNG CÒN VIDEO MẪU CỨNG — CHỈ HIỂN THỊ VIDEO THẬT TỪ YOUTUBE FEED) ---
+        let homeVideos = [];
+        let remoteSearchResults = [];
+        let remoteSuggestions = [];
+        let isFeedLoading = false;
+        let feedErrorMessage = '';
+        let notifications = [];
+
+        const qualityOptions = [
+            { id: 'auto',   label: 'Tự động', badge: 'Tự động', ytValue: 'default', sub: 'Tối ưu mạng' },
+            { id: '1080p',  label: '1080p',   badge: '1080p',   ytValue: 'hd1080',  sub: 'Full HD' },
+            { id: '720p',   label: '720p',    badge: '720p',    ytValue: 'hd720',   sub: 'HD' },
+            { id: '480p',   label: '480p',    badge: '480p',    ytValue: 'large',   sub: 'Tiêu chuẩn' },
+            { id: '360p',   label: '360p',    badge: '360p',    ytValue: 'medium',  sub: 'Tiết kiệm' },
+            { id: '240p',   label: '240p',    badge: '240p',    ytValue: 'small',   sub: 'Nhẹ nhất' }
+        ];
+
+        const speedOptions = [
+            { value: 0.5,  label: '0.5×' },
+            { value: 0.75, label: '0.75×' },
+            { value: 1,    label: '1×' },
+            { value: 1.25, label: '1.25×' },
+            { value: 1.5,  label: '1.5×' },
+            { value: 1.75, label: '1.75×' },
+            { value: 2,    label: '2×' }
+        ];
+
+        const geminiVoices = [
+            { id: 'Kore',   label: 'Kore (Tự nhiên)',   desc: 'Cân bằng, dễ nghe' },
+            { id: 'Puck',   label: 'Puck (Trẻ trung)',  desc: 'Năng động, tươi mới' },
+            { id: 'Zephyr', label: 'Zephyr (Tươi sáng)', desc: 'Trong trẻo, rõ ràng' },
+            { id: 'Charon', label: 'Charon (Trầm ấm)',  desc: 'Phong cách Podcast' },
+            { id: 'Fenrir', label: 'Fenrir (Mạnh mẽ)',  desc: 'Nội lực, dứt khoát' },
+            { id: 'Aoede',  label: 'Aoede (Nhẹ nhàng)', desc: 'Êm ái, truyền cảm' }
+        ];
+
+        const subtitleLanguages = [
+            { id: 'auto', shortLabel: 'Tự động',       label: 'Tự động phát hiện',         desc: 'Tất cả ngôn ngữ theo video', speechLang: 'vi-VN' },
+            { id: 'en',   shortLabel: 'Tiếng Anh',     label: 'Tiếng Anh (English)',       desc: 'English',                     speechLang: 'en-US' },
+            { id: 'ja',   shortLabel: 'Tiếng Nhật',    label: 'Tiếng Nhật (日本語)',        desc: 'Japanese',                    speechLang: 'ja-JP' },
+            { id: 'ko',   shortLabel: 'Tiếng Hàn',     label: 'Tiếng Hàn (한국어)',         desc: 'Korean',                      speechLang: 'ko-KR' },
+            { id: 'zh',   shortLabel: 'Tiếng Trung',   label: 'Tiếng Trung (中文)',         desc: 'Chinese',                     speechLang: 'zh-CN' },
+            { id: 'fr',   shortLabel: 'Tiếng Pháp',    label: 'Tiếng Pháp (Français)',     desc: 'French',                      speechLang: 'fr-FR' },
+            { id: 'de',   shortLabel: 'Tiếng Đức',     label: 'Tiếng Đức (Deutsch)',       desc: 'German',                      speechLang: 'de-DE' },
+            { id: 'es',   shortLabel: 'Tây Ban Nha',   label: 'Tiếng Tây Ban Nha',         desc: 'Español',                     speechLang: 'es-ES' },
+            { id: 'pt',   shortLabel: 'Bồ Đào Nha',    label: 'Tiếng Bồ Đào Nha',          desc: 'Português',                   speechLang: 'pt-BR' },
+            { id: 'ru',   shortLabel: 'Tiếng Nga',     label: 'Tiếng Nga (Русский)',       desc: 'Russian',                     speechLang: 'ru-RU' },
+            { id: 'it',   shortLabel: 'Tiếng Ý',       label: 'Tiếng Ý (Italiano)',        desc: 'Italian',                     speechLang: 'it-IT' },
+            { id: 'th',   shortLabel: 'Tiếng Thái',    label: 'Tiếng Thái (ไทย)',          desc: 'Thai',                        speechLang: 'th-TH' },
+            { id: 'id',   shortLabel: 'Indonesia',     label: 'Tiếng Indonesia',           desc: 'Bahasa Indonesia',            speechLang: 'id-ID' },
+            { id: 'hi',   shortLabel: 'Hindi',         label: 'Tiếng Hindi (हिन्दी)',       desc: 'Hindi',                       speechLang: 'hi-IN' },
+            { id: 'ar',   shortLabel: 'Ả Rập',         label: 'Tiếng Ả Rập (العربية)',     desc: 'Arabic',                      speechLang: 'ar-SA' },
+            { id: 'vi',   shortLabel: 'Tiếng Việt',    label: 'Tiếng Việt',                desc: 'Phụ đề gốc tiếng Việt',       speechLang: 'vi-VN' }
+        ];
+
+        let currentCategory = 'Tất cả';
+        let dubbingEnabled = true;
+        let currentGeminiVoice = safeGet('gemini_voice_name') || 'Kore';
+        let currentSourceLang = safeGet('yt_dub_source_lang') || 'auto';
+        let currentVideoQuality = safeGet('yt_dub_quality') || 'auto';
+        let currentPlaybackSpeed = Number(safeGet('yt_dub_speed') || 1) || 1;
+        let isPlayerFullscreen = false;
+        let isVideoPlaying = false;
+        let currentTimeSec = 0;
+        let totalDurationSec = 0;
+        let isScrubbingTimeline = false;
+        let overlayHideTimer = null;
+        let currentVideoChannel = '';
+        let activeTab = 'home';
+        let previousTab = 'home';
+        let currentChannelPage = '';
+        let subscribedChannels = [];
+        let recentSearches = [];
+        let googleAccount = null;
+        let notificationsEnabled = safeGet('yt_dub_notif_enabled') !== 'false';
+
+        try { subscribedChannels = JSON.parse(safeGet('yt_dub_subscribed') || '[]'); } catch (e) { subscribedChannels = []; }
+        try { recentSearches = JSON.parse(safeGet('yt_dub_recent_searches') || '[]'); } catch (e) { recentSearches = []; }
+        try { googleAccount = JSON.parse(safeGet('yt_dub_google_account') || 'null'); } catch (e) { googleAccount = null; }
+
+        let historyItems = [];
+        try { historyItems = JSON.parse(safeGet('yt_dub_history') || '[]'); } catch (e) { historyItems = []; }
+
+        let toastTimer = null;
+        function showToast(msg, icon = '✨') {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-msg');
+            const iconEl = document.getElementById('toast-icon');
+            if (!toast || !msgEl || !iconEl) return;
+            msgEl.innerText = msg;
+            iconEl.innerText = icon;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 2400);
+        }
+
+        function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+        function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+        function safeRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
+        function safeEncode(str) { return encodeURIComponent(String(str || '')).replace(/'/g, '%27'); }
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        // --- FORMAT NGÀY THÁNG & GIỜ ĐĂNG TẢI KIỂU YOUTUBE ---
+        function formatPublishedDateTime(raw) {
+            if (!raw) return '';
+            const str = String(raw).trim();
+            if (!str) return '';
+
+            const parsed = Date.parse(str);
+            if (!Number.isNaN(parsed) && (str.includes('-') || str.includes('T') || str.includes('/'))) {
+                const d = new Date(parsed);
+                const pad = n => String(n).padStart(2, '0');
+                const datePart = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+                const timePart = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+                const hasTime = /T\d{2}:\d{2}|\s\d{1,2}:\d{2}/.test(str);
+                return hasTime ? `${datePart} • ${timePart}` : datePart;
+            }
+            return str;
+        }
+
+        function formatTime(sec) {
+            const total = Math.max(0, Math.floor(Number(sec) || 0));
+            const h = Math.floor(total / 3600);
+            const m = Math.floor((total % 3600) / 60);
+            const s = total % 60;
+            const mm = h > 0 ? String(m).padStart(2, '0') : String(m);
+            const ss = String(s).padStart(2, '0');
+            return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+        }
+
+        // --- RANGE SLIDER FILL ---
+        function updateRangeFill(el, labelId) {
+            if (!el) return;
+            const min = Number(el.min || 0);
+            const max = Number(el.max || 100);
+            const val = Number(el.value || 0);
+            const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+            el.style.background = `linear-gradient(to right, var(--accent) 0%, var(--accent) ${pct}%, rgba(15, 23, 42, 0.12) ${pct}%, rgba(15, 23, 42, 0.12) 100%)`;
+            if (labelId) {
+                const labelEl = document.getElementById(labelId);
+                if (labelEl) labelEl.innerText = val + '%';
+            }
+        }
+
+        // --- GOOGLE ACCOUNT SYNC (ĐỀ XUẤT & THÔNG BÁO) ---
+        function updateGoogleAccountUI() {
+            const outView = document.getElementById('google-signed-out-view');
+            const inView = document.getElementById('google-signed-in-view');
+            const avatar = document.getElementById('google-avatar');
+            const nameEl = document.getElementById('google-display-name');
+            const emailEl = document.getElementById('google-email');
+            const notifSwitch = document.getElementById('notif-pref-switch');
+
+            if (notifSwitch) notifSwitch.classList.toggle('on', notificationsEnabled);
+
+            if (googleAccount && (googleAccount.email || googleAccount.name)) {
+                outView?.classList.add('hidden');
+                outView?.classList.remove('flex');
+                inView?.classList.remove('hidden');
+                if (avatar) {
+                    avatar.src = googleAccount.photoUrl || 'https://www.gravatar.com/avatar/?d=mp&s=128';
+                }
+                if (nameEl) nameEl.innerText = googleAccount.name || 'Tài khoản Google';
+                if (emailEl) emailEl.innerText = googleAccount.email || 'Đã đồng bộ YouTube';
+            } else {
+                outView?.classList.remove('hidden');
+                outView?.classList.add('flex');
+                inView?.classList.add('hidden');
+            }
+        }
+
+        function signInWithGoogle() {
+            if (window.MeTubeBridge && typeof window.MeTubeBridge.signInGoogle === 'function') {
+                window.MeTubeBridge.signInGoogle();
+                showToast('Đang mở đăng nhập Google...', '🔐');
+            } else {
+                showToast('Hãy mở trên app Android để đăng nhập Google', 'ℹ️');
+            }
+        }
+
+        function syncGoogleAccount() {
+            if (window.MeTubeBridge && typeof window.MeTubeBridge.syncAccount === 'function') {
+                window.MeTubeBridge.syncAccount();
+            }
+            requestHomeFeed(true);
+            showToast('Đang đồng bộ đề xuất & thông báo...', '🔄');
+        }
+
+        function signOutGoogle() {
+            googleAccount = null;
+            safeRemove('yt_dub_google_account');
+            notifications = [];
+            updateNotifDot();
+            updateGoogleAccountUI();
+            if (window.MeTubeBridge && typeof window.MeTubeBridge.signOutGoogle === 'function') {
+                window.MeTubeBridge.signOutGoogle();
+            }
+            showToast('Đã đăng xuất tài khoản Google', '👋');
+            requestHomeFeed(true);
+        }
+
+        function toggleNotificationsPref() {
+            notificationsEnabled = !notificationsEnabled;
+            safeSet('yt_dub_notif_enabled', String(notificationsEnabled));
+            updateGoogleAccountUI();
+            if (window.MeTubeBridge && typeof window.MeTubeBridge.setNotificationsEnabled === 'function') {
+                window.MeTubeBridge.setNotificationsEnabled(notificationsEnabled);
+            }
+            showToast(notificationsEnabled ? 'Đã bật thông báo video mới' : 'Đã tắt thông báo video mới', '🔔');
+        }
+
+        function updateNotifDot() {
+            const dot = document.getElementById('notif-dot');
+            if (!dot) return;
+            const hasUnread = notificationsEnabled && notifications.some(n => !n.read);
+            dot.classList.toggle('hidden', !hasUnread);
+        }
+
+        function renderNotificationsModal() {
+            const list = document.getElementById('notifications-list');
+            if (!list) return;
+            if (!notifications.length) {
+                list.innerHTML = `
+                    <div class="py-8 px-4 text-center space-y-2">
+                        <p class="text-[13px] font-semibold text-gray-700">${googleAccount ? 'Chưa có thông báo mới' : 'Đăng nhập Google để đồng bộ thông báo'}</p>
+                        <p class="text-[11px] text-gray-500">Video mới từ kênh đã đăng ký sẽ hiển thị tại đây.</p>
+                        ${googleAccount ? '' : `<button type="button" onclick="closeNotificationsModal(); switchTab('settings');" class="mt-2 px-4 py-1.5 rounded-full bg-accent text-white text-[12px] font-semibold active:scale-95 transition">Mở Cài đặt</button>`}
+                    </div>`;
+                return;
+            }
+            list.innerHTML = notifications.map(n => `
+                <div onclick="openNotificationItem('${n.videoId || ''}', decodeURIComponent('${safeEncode(n.title || '')}'), decodeURIComponent('${safeEncode(n.channel || '')}'), decodeURIComponent('${safeEncode(n.publishedAt || '')}'))" class="p-3 rounded-2xl bg-white/80 border border-white flex items-center gap-3 cursor-pointer active:scale-[0.985] transition">
+                    <img src="${n.thumbnailUrl || (n.videoId ? `https://img.youtube.com/vi/${n.videoId}/mqdefault.jpg` : '')}" class="w-16 aspect-video rounded-xl object-cover bg-gray-100 shrink-0" onerror="this.style.visibility='hidden'">
+                    <div class="flex-1 min-w-0">
+                        <p class="text-[12.5px] font-bold text-gray-900 line-clamp-2 leading-snug">${escapeHtml(n.title)}</p>
+                        <p class="text-[11px] text-gray-500 mt-0.5 truncate">${escapeHtml(n.channel || 'YouTube')} ${n.publishedAt ? `• ${escapeHtml(formatPublishedDateTime(n.publishedAt))}` : ''}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openNotificationsModal() {
+            notifications = notifications.map(n => ({ ...n, read: true }));
+            updateNotifDot();
+            renderNotificationsModal();
+            document.getElementById('notifications-modal')?.classList.remove('hidden');
+        }
+
+        function closeNotificationsModal() {
+            document.getElementById('notifications-modal')?.classList.add('hidden');
+        }
+
+        function openNotificationItem(videoId, title, channel, publishedAt) {
+            closeNotificationsModal();
+            if (videoId) playVideo(videoId, title || 'Video YouTube', channel || 'YouTube', 0, publishedAt || '');
+        }
+
+        // --- REQUEST REAL YOUTUBE HOME FEED ---
+        function requestHomeFeed(force = false) {
+            isFeedLoading = true;
+            feedErrorMessage = '';
+            renderVideos();
+
+            if (window.MeTubeBridge) {
+                if (typeof window.MeTubeBridge.loadHomeFeed === 'function') {
+                    window.MeTubeBridge.loadHomeFeed(currentCategory === 'Tất cả' ? '' : currentCategory, Boolean(force));
+                    return;
+                }                // Fallback sang hàm search sẵn có trong bản Kotlin cũ để luôn lấy video thật
+                if (typeof window.MeTubeBridge.search === 'function') {
+                    const fallbackQuery = currentCategory === 'Tất cả'
+                        ? (googleAccount ? 'recommended for you' : 'trending youtube vietnam')
+                        : currentCategory;
+                    window.MeTubeBridge.search(fallbackQuery);
+                    return;
+                }
+            }
+
+            // Nếu đang mở ngoài Android WebView (không có bridge)
+            isFeedLoading = false;
+            feedErrorMessage = '';
+            renderVideos();
+        }
+
+        // --- TABS (đồng bộ ẩn/hiện PlayerView native khi đổi tab) ---
+        function notifyNativePlayerVisibility(tab) {
+            if (!window.MeTubeBridge) return;
+            if (typeof window.MeTubeBridge.setPlayerVisible === 'function') {
+                const show = tab === 'player' && Boolean(window.meTubeCurrentVideoId);
+                if (show) {
+                    requestAnimationFrame(() => {
+                        requestAnimationFrame(() => {
+                            window.MeTubeBridge.setPlayerVisible(true);
+                        });
+                    });
+                } else {
+                    window.MeTubeBridge.setPlayerVisible(false);
+                }
+            }
+        }
+
+        function switchTab(tab) {
+            if (tab !== 'player' && isPlayerFullscreen) {
+                setFullscreenState(false, true);
+            }
+            if (tab !== 'channel') {
+                activeTab = tab;
+            }
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            const target = document.getElementById('tab-' + tab);
+            if (target) target.classList.add('active');
+
+            const navHighlight = tab === 'channel' ? previousTab : tab;
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === navHighlight) {
+                    btn.classList.add('text-accent');
+                    btn.classList.remove('text-gray-500');
+                } else {
+                    btn.classList.remove('text-accent');
+                    btn.classList.add('text-gray-500');
+                }
+            });
+
+            if (tab === 'library') renderHistory();
+            if (tab !== 'home') hideSearchSuggestions();
+            notifyNativePlayerVisibility(tab);
+        }
+
+        // --- LIVE SEARCH SUGGESTIONS ---
+        function saveRecentSearch(term) {
+            const q = String(term || '').trim();
+            if (q.length < 2) return;
+            recentSearches = recentSearches.filter(item => item.toLowerCase() !== q.toLowerCase());
+            recentSearches.unshift(q);
+            if (recentSearches.length > 8) recentSearches.pop();
+            safeSet('yt_dub_recent_searches', JSON.stringify(recentSearches));
+        }
+
+        function highlightMatch(text, query) {
+            const safeText = escapeHtml(text);
+            const q = String(query || '').trim();
+            if (!q) return safeText;
+            const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(`(${escapedQ})`, 'ig');
+            return safeText.replace(regex, '<span class="text-accent font-bold">$1</span>');
+        }
+
+        function hideSearchSuggestions() {
+            document.getElementById('search-suggestions')?.classList.add('hidden');
+        }
+
+        function updateSearchClearBtn() {
+            const input = document.getElementById('search-input');
+            const clearBtn = document.getElementById('search-clear-btn');
+            if (!input || !clearBtn) return;
+            clearBtn.classList.toggle('hidden', !input.value.trim());
+        }
+
+        function clearSearchInput() {
+            const input = document.getElementById('search-input');
+            if (!input) return;
+            input.value = '';
+            remoteSearchResults = [];
+            remoteSuggestions = [];
+            updateSearchClearBtn();
+            renderVideos();
+            hideSearchSuggestions();
+            input.focus();
+        }
+
+        function buildSuggestionItems(query) {
+            const q = String(query || '').trim().toLowerCase();
+            const items = [];
+            const seen = new Set();
+            const pushItem = (text, type = 'keyword') => {
+                const clean = String(text || '').trim();
+                if (!clean) return;
+                const key = clean.toLowerCase();
+                if (seen.has(key)) return;
+                seen.add(key);
+                items.push({ text: clean, type });
+            };
+
+            if (!q) {
+                recentSearches.forEach(s => pushItem(s, 'history'));
+                return items.slice(0, 6);
+            }
+
+            remoteSuggestions.forEach(s => pushItem(s, 'keyword'));
+            recentSearches.filter(s => s.toLowerCase().includes(q)).forEach(s => pushItem(s, 'history'));
+            [...remoteSearchResults, ...homeVideos].forEach(v => {
+                if (v.title && v.title.toLowerCase().includes(q)) pushItem(v.title, 'video');
+                if (v.channel && v.channel.toLowerCase().includes(q)) pushItem(v.channel, 'keyword');
+            });
+            return items.slice(0, 7);
+        }
+
+        function renderSearchSuggestions() {
+            const input = document.getElementById('search-input');
+            const box = document.getElementById('search-suggestions');
+            const list = document.getElementById('search-suggestions-list');
+            if (!input || !box || !list) return;
+
+            const query = input.value.trim();
+            const items = buildSuggestionItems(query);
+            if (!items.length) {
+                box.classList.add('hidden');
+                return;
+            }
+
+            const iconFor = type => {
+                if (type === 'history') {
+                    return `<svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l3.5 2m5.5-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+                }
+                if (type === 'video') {
+                    return `<svg class="w-4 h-4 text-accent shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112z"/></svg>`;
+                }
+                return `<svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/></svg>`;
+            };
+
+            list.innerHTML = items.map(item => `
+                <div class="flex items-center gap-2 px-3.5 py-2.5 hover:bg-accent-soft/40 active:bg-accent-soft/60 transition cursor-pointer" onclick="applySearchSuggestion(decodeURIComponent('${safeEncode(item.text)}'))">
+                    ${iconFor(item.type)}
+                    <span class="flex-1 min-w-0 truncate text-[13.5px] font-medium text-gray-800">${highlightMatch(item.text, query)}</span>
+                    <button type="button" onclick="event.stopPropagation(); fillSearchInput(decodeURIComponent('${safeEncode(item.text)}'))" class="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:text-accent hover:bg-white/80 active:scale-90 transition shrink-0" title="Điền vào thanh tìm kiếm">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 19.5L4.5 4.5m0 0v11m0-11h11"/></svg>
+                    </button>
+                </div>
+            `).join('');
+
+            box.classList.remove('hidden');
+        }
+
+        function fillSearchInput(text) {
+            const input = document.getElementById('search-input');
+            if (!input) return;
+            input.value = text;
+            updateSearchClearBtn();
+            renderVideos();
+            renderSearchSuggestions();
+            input.focus();
+            if (text.trim().length >= 2 && window.MeTubeBridge) {
+                if (typeof window.MeTubeBridge.getSuggestions === 'function') {
+                    window.MeTubeBridge.getSuggestions(text.trim());
+                }
+                window.MeTubeBridge.search(text.trim());
+            }
+        }
+
+        function applySearchSuggestion(text) {
+            const input = document.getElementById('search-input');
+            if (!input) return;
+            input.value = text;
+            updateSearchClearBtn();
+            saveRecentSearch(text);
+            hideSearchSuggestions();
+            renderVideos();
+            if (text.trim().length >= 2 && window.MeTubeBridge) {
+                window.MeTubeBridge.search(text.trim());
+            }
+        }
+
+        // --- HOME / VIDEOS RENDER (CHỈ VIDEO THẬT, CÓ SKELETON & EMPTY STATE) ---
+        function setCategory(cat) {
+            currentCategory = cat;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                if (btn.innerText === cat) {
+                    btn.className = 'cat-btn px-4 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition bg-accent text-white shadow-sm';
+                } else {
+                    btn.className = 'cat-btn px-4 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition liquid-glass text-gray-700';
+                }
+            });
+            const q = (document.getElementById('search-input')?.value || '').trim();
+            if (!q) {
+                requestHomeFeed(false);
+            } else {
+                renderVideos();
+            }
+        }
+
+        function renderFeedSkeleton() {
+            return Array.from({ length: 3 }).map(() => `
+                <div class="liquid-card rounded-3xl overflow-hidden">
+                    <div class="aspect-video skeleton"></div>
+                    <div class="p-3.5 space-y-2">
+                        <div class="h-4 w-4/5 rounded-full skeleton"></div>
+                        <div class="h-3 w-1/2 rounded-full skeleton"></div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderVideos() {
+            const q = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+            const list = document.getElementById('video-list');
+            if (!list) return;
+
+            if (isFeedLoading && !q) {
+                list.innerHTML = renderFeedSkeleton();
+                return;
+            }
+
+            const sourceVideos = q ? remoteSearchResults : homeVideos;
+            const filtered = sourceVideos.filter(v =>
+                (currentCategory === 'Tất cả' || !v.category || v.category === 'Tất cả' || v.category === currentCategory) &&
+                (!q || v.title.toLowerCase().includes(q) || v.channel.toLowerCase().includes(q))
+            );
+
+            if (!filtered.length) {
+                list.innerHTML = `
+                    <div class="liquid-glass rounded-3xl px-6 py-8 text-center space-y-3">
+                        <div class="w-11 h-11 rounded-2xl bg-accent-soft text-accent mx-auto flex items-center justify-center">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112z"/></svg>
+                        </div>
+                        <p class="text-[14px] font-semibold text-gray-900">${q ? 'Không tìm thấy video' : 'Chưa có đề xuất'}</p>
+                        <button type="button" onclick="requestHomeFeed(true)" class="px-5 py-2 rounded-full bg-accent text-white text-[13px] font-semibold shadow-sm active:scale-95 transition whitespace-nowrap">Tải lại</button>
+                    </div>`;
+                return;
+            }
+
+            list.innerHTML = filtered.map(v => {
+                const publishedText = formatPublishedDateTime(v.publishedAt || v.uploadDate || v.publishedTime);
+                return `
+                <div onclick="playVideo('${v.id}', decodeURIComponent('${safeEncode(v.title)}'), decodeURIComponent('${safeEncode(v.channel)}'), 0, decodeURIComponent('${safeEncode(v.publishedAt || v.uploadDate || v.publishedTime || '')}'))" class="liquid-card rounded-3xl overflow-hidden cursor-pointer active:scale-[0.985] transition">
+                    <div class="relative aspect-video bg-gray-100">
+                        <img src="${v.thumbnailUrl || `https://img.youtube.com/vi/${v.id}/hqdefault.jpg`}" alt="${escapeHtml(v.title)}" class="w-full h-full object-cover">
+                        <span class="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-accent text-white text-[10px] font-bold shadow">AI Dub</span>
+                        <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-white/90 text-gray-900 text-[10px] font-bold">${escapeHtml(v.duration || 'YouTube')}</span>
+                    </div>
+                    <div class="p-3.5 space-y-1">
+                        <h3 class="text-[15px] font-bold text-gray-900 leading-snug line-clamp-2">${escapeHtml(v.title)}</h3>
+                        <p class="text-[12px] text-gray-500 flex items-center gap-1 flex-wrap">
+                            <button type="button" onclick="event.stopPropagation(); openChannelPage(decodeURIComponent('${safeEncode(v.channel)}'))" class="font-semibold text-accent hover:underline active:opacity-70 transition">${escapeHtml(v.channel)}</button>
+                            ${v.views ? `<span>• ${escapeHtml(v.views)}</span>` : ''}
+                        </p>
+                        ${publishedText ? `
+                        <p class="text-[11px] font-medium text-gray-400 flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2.25M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span>Đăng ${escapeHtml(publishedText)}</span>
+                        </p>` : ''}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // --- PLAYER OVERLAY & TIMELINE (TAP TO SHOW/HIDE KIỂU YOUTUBE) ---
+        function showPlayerOverlay(autoHide = true) {
+            if (!window.meTubeCurrentVideoId) return;
+            const overlay = document.getElementById('player-overlay-controls');
+            if (!overlay) return;
+            overlay.classList.add('visible');
+            clearTimeout(overlayHideTimer);
+            if (autoHide && !isScrubbingTimeline) {
+                overlayHideTimer = setTimeout(() => {
+                    overlay.classList.remove('visible');
+                }, 3500);
+            }
+        }
+
+        function hidePlayerOverlay() {
+            clearTimeout(overlayHideTimer);
+            document.getElementById('player-overlay-controls')?.classList.remove('visible');
+        }
+
+        function handlePlayerSurfaceTap(event) {
+            if (event) event.stopPropagation();
+            showPlayerOverlay(true);
+        }
+
+        function handleOverlayBackgroundTap(event) {
+            if (event.target.id === 'player-overlay-controls') {
+                hidePlayerOverlay();
+            }
+        }
+
+        function updatePlayPauseIcon() {
+            const icon = document.getElementById('overlay-play-icon');
+            if (!icon) return;
+            icon.innerHTML = isVideoPlaying
+                ? '<path d="M6.75 5.25a.75.75 0 01.75-.75H9a.75.75 0 01.75.75v13.5a.75.75 0 01-.75.75H7.5a.75.75 0 01-.75-.75V5.25zm7.5 0A.75.75 0 0115 4.5h1.5a.75.75 0 01.75.75v13.5a.75.75 0 01-.75.75H15a.75.75 0 01-.75-.75V5.25z"/>'
+                : '<path d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/>';
+        }
+
+        function updateTimelineUI(curr, dur) {
+            const slider = document.getElementById('video-timeline-slider');
+            const currEl = document.getElementById('timeline-current');
+            const durEl = document.getElementById('timeline-duration');
+
+            currentTimeSec = Math.max(0, Number(curr) || 0);
+            if (dur !== undefined) totalDurationSec = Math.max(0, Number(dur) || 0);
+
+            if (currEl) currEl.innerText = formatTime(currentTimeSec);
+            if (durEl) durEl.innerText = formatTime(totalDurationSec);
+
+            if (slider && !isScrubbingTimeline) {
+                slider.max = totalDurationSec > 0 ? Math.floor(totalDurationSec) : 100;
+                const val = totalDurationSec > 0 ? Math.min(Math.floor(currentTimeSec), Math.floor(totalDurationSec)) : 0;
+                slider.value = val;
+                const pct = slider.max > 0 ? (val / slider.max) * 100 : 0;
+                slider.style.background = `linear-gradient(to right, #ffffff 0%, #ffffff ${pct}%, rgba(255,255,255,0.32) ${pct}%, rgba(255,255,255,0.32) 100%)`;
+            }
+        }
+
+        function handleTimelineScrub(value) {
+            isScrubbingTimeline = true;
+            clearTimeout(overlayHideTimer);
+            const slider = document.getElementById('video-timeline-slider');
+            const currEl = document.getElementById('timeline-current');
+            const sec = Number(value) || 0;
+            if (currEl) currEl.innerText = formatTime(sec);
+            if (slider && slider.max > 0) {
+                const pct = (sec / slider.max) * 100;
+                slider.style.background = `linear-gradient(to right, #ffffff 0%, #ffffff ${pct}%, rgba(255,255,255,0.32) ${pct}%, rgba(255,255,255,0.32) 100%)`;
+            }
+        }
+
+        function handleTimelineCommit(value) {
+            isScrubbingTimeline = false;
+            const sec = Number(value) || 0;
+            currentTimeSec = sec;
+            postYouTubeCommand('seekTo', [sec, true]);
+            if (window.MeTubeBridge && typeof window.MeTubeBridge.seekTo === 'function') {
+                window.MeTubeBridge.seekTo(Math.floor(sec));
+            }
+            showPlayerOverlay(true);
+        }
+
+        function seekRelative(deltaSec) {
+            const target = Math.max(0, totalDurationSec > 0 ? Math.min(totalDurationSec, currentTimeSec + deltaSec) : currentTimeSec + deltaSec);
+            updateTimelineUI(target, totalDurationSec);
+            postYouTubeCommand('seekTo', [target, true]);
+            if (window.MeTubeBridge && typeof window.MeTubeBridge.seekTo === 'function') {
+                window.MeTubeBridge.seekTo(Math.floor(target));
+            }
+            showPlayerOverlay(true);
+        }
+
+        function togglePlayPause() {
+            isVideoPlaying = !isVideoPlaying;
+            updatePlayPauseIcon();
+            postYouTubeCommand(isVideoPlaying ? 'playVideo' : 'pauseVideo');
+            if (window.MeTubeBridge && typeof window.MeTubeBridge.setPlaying === 'function') {
+                window.MeTubeBridge.setPlaying(isVideoPlaying);
+            }
+            showPlayerOverlay(true);
+        }
+
+        function postYouTubeCommand(func, args = []) {
+            const frame = document.getElementById('yt-iframe');
+            if (!frame || !frame.contentWindow) return;
+            try {
+                frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+            } catch (e) {}
+        }
+
+        function playVideo(id, title, channel, startSec = 0, publishedAt = '') {
+            currentVideoChannel = channel || 'YouTube';
+            window.meTubeCurrentVideoId = id;
+            isVideoPlaying = true;
+            updatePlayPauseIcon();
+            updateTimelineUI(startSec || 0, 0);
+
+            document.getElementById('player-empty-state')?.classList.add('hidden');
+            const frame = document.getElementById('yt-iframe');
+            frame.src = `https://www.youtube.com/embed/${id}?start=${startSec}&autoplay=1&mute=1&controls=0&enablejsapi=1&rel=0&playsinline=1`;
+            document.getElementById('player-title').innerText = title;
+            document.getElementById('overlay-video-title').innerText = title;
+            document.getElementById('player-channel').innerText = currentVideoChannel;
+
+            const pubWrap = document.getElementById('player-published-wrap');
+            const pubEl = document.getElementById('player-published-text');
+            const formattedPub = formatPublishedDateTime(publishedAt);
+            if (pubWrap && pubEl) {
+                if (formattedPub) {
+                    pubEl.innerText = formattedPub;
+                    pubWrap.classList.remove('hidden');
+                } else {
+                    pubWrap.classList.add('hidden');
+                }
+            }
+
+            // Lưu vào lịch sử
+            historyItems = historyItems.filter(item => item.id !== id);
+            historyItems.unshift({ id, title, channel: currentVideoChannel, progressSec: startSec || 0, durationSec: totalDurationSec || 900, publishedAt: publishedAt || '' });
+            if (historyItems.length > 30) historyItems.pop();
+            safeSet('yt_dub_history', JSON.stringify(historyItems));
+
+            // Activate the player panel before native code measures the iframe.
+            switchTab('player');
+            showPlayerOverlay(true);
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    if (window.MeTubeBridge) {
+                        window.MeTubeBridge.playVideo(id, title, currentVideoChannel, startSec);
+                        if (typeof window.MeTubeBridge.setPlaybackSpeed === 'function') {
+                            window.MeTubeBridge.setPlaybackSpeed(currentPlaybackSpeed);
+                        }
+                        if (typeof window.MeTubeBridge.setVideoQuality === 'function') {
+                            window.MeTubeBridge.setVideoQuality(currentVideoQuality);
+                        }
+                    }
+                });
+            });
+        }
+
+        // --- PLAYER SETTINGS: QUALITY & SPEED ---
+        function getQualityObj(id) {
+            return qualityOptions.find(q => q.id === id) || qualityOptions[0];
+        }
+
+        function updatePlayerSettingsUI() {
+            const qObj = getQualityObj(currentVideoQuality);
+            const badgeText = `${qObj.badge} • ${currentPlaybackSpeed}×`;
+            const badge = document.getElementById('player-settings-badge');
+            const qLabel = document.getElementById('quality-current-label');
+            const sLabel = document.getElementById('speed-current-label');
+
+            if (badge) badge.innerText = badgeText;
+            if (qLabel) qLabel.innerText = qObj.label;
+            if (sLabel) sLabel.innerText = currentPlaybackSpeed === 1 ? '1× (Chuẩn)' : `${currentPlaybackSpeed}×`;
+        }
+
+        function renderPlayerSettingsModal() {
+            const qGrid = document.getElementById('quality-options-grid');
+            const sList = document.getElementById('speed-options-list');
+
+            if (qGrid) {
+                qGrid.innerHTML = qualityOptions.map(q => {
+                    const active = q.id === currentVideoQuality;
+                    return `
+                    <button type="button" onclick="selectVideoQuality('${q.id}')" class="px-2.5 py-2.5 rounded-2xl text-center transition active:scale-95 ${active ? 'bg-accent text-white shadow-sm' : 'bg-white/80 border border-white text-gray-800 hover:bg-white'}">
+                        <div class="text-[13px] font-bold leading-tight">${q.label}</div>
+                        <div class="text-[10px] mt-0.5 ${active ? 'text-white/85' : 'text-gray-500'}">${q.sub}</div>
+                    </button>`;
+                }).join('');
+            }
+
+            if (sList) {
+                sList.innerHTML = speedOptions.map(s => {
+                    const active = Number(s.value) === Number(currentPlaybackSpeed);
+                    return `
+                    <button type="button" onclick="selectPlaybackSpeed(${s.value})" class="px-3.5 py-2 rounded-full text-[13px] font-semibold whitespace-nowrap transition active:scale-95 shrink-0 ${active ? 'bg-accent text-white shadow-sm' : 'bg-white/80 border border-white text-gray-700 hover:bg-white'}">${s.label}</button>`;
+                }).join('');
+            }
+        }
+
+        function openPlayerSettingsModal() {
+            clearTimeout(overlayHideTimer);
+            updatePlayerSettingsUI();
+            renderPlayerSettingsModal();
+            document.getElementById('player-settings-modal')?.classList.remove('hidden');
+        }
+
+        function closePlayerSettingsModal() {
+            document.getElementById('player-settings-modal')?.classList.add('hidden');
+            showPlayerOverlay(true);
+        }
+
+        function selectVideoQuality(qualityId) {
+            const qObj = getQualityObj(qualityId);
+            currentVideoQuality = qObj.id;
+            safeSet('yt_dub_quality', qObj.id);
+            updatePlayerSettingsUI();
+            renderPlayerSettingsModal();
+
+            postYouTubeCommand('setPlaybackQuality', [qObj.ytValue]);
+            if (window.MeTubeBridge && typeof window.MeTubeBridge.setVideoQuality === 'function') {
+                window.MeTubeBridge.setVideoQuality(qObj.id);
+            }
+            showToast(`Chất lượng: ${qObj.label}`, '📺');
+        }
+
+        function selectPlaybackSpeed(speed) {
+            const val = Number(speed || 1);
+            currentPlaybackSpeed = val;
+            safeSet('yt_dub_speed', String(val));
+            updatePlayerSettingsUI();
+            renderPlayerSettingsModal();
+
+            postYouTubeCommand('setPlaybackRate', [val]);
+            if (window.MeTubeBridge && typeof window.MeTubeBridge.setPlaybackSpeed === 'function') {
+                window.MeTubeBridge.setPlaybackSpeed(val);
+            }
+            showToast(`Tốc độ phát: ${val}×`, '⚡');
+        }
+
+        // --- FULLSCREEN CONTROL ---
+        function setFullscreenState(nextState, silent = false) {
+            isPlayerFullscreen = Boolean(nextState);
+            const wrap = document.getElementById('player-frame-wrap');
+            const icon = document.getElementById('player-fullscreen-icon');
+            const fsBackBtn = document.getElementById('fs-back-btn');
+            const fsTitle = document.getElementById('overlay-video-title');
+
+            if (wrap) wrap.classList.toggle('is-fullscreen', isPlayerFullscreen);
+            document.body.classList.toggle('is-player-fullscreen', isPlayerFullscreen);
+
+            if (fsBackBtn) {
+                fsBackBtn.classList.toggle('hidden', !isPlayerFullscreen);
+                fsBackBtn.classList.toggle('flex', isPlayerFullscreen);
+            }
+            if (fsTitle) fsTitle.classList.toggle('hidden', !isPlayerFullscreen);
+
+            if (icon) {
+                icon.innerHTML = isPlayerFullscreen
+                    ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 4v3a2 2 0 01-2 2H4m16 0h-3a2 2 0 01-2-2V4M4 15h3a2 2 0 012 2v3m11-5h-3a2 2 0 00-2 2v3"/>'
+                    : '<path stroke-linecap="round" stroke-linejoin="round" d="M4 9V6a2 2 0 012-2h3m6 0h3a2 2 0 012 2v3m0 6v3a2 2 0 01-2 2h-3m-6 0H6a2 2 0 01-2-2v-3"/>';
+            }
+
+            if (window.MeTubeBridge && typeof window.MeTubeBridge.setFullscreen === 'function') {
+                window.MeTubeBridge.setFullscreen(isPlayerFullscreen);
+            } else if (isPlayerFullscreen && wrap && wrap.requestFullscreen) {
+                wrap.requestFullscreen().catch(() => {});
+            } else if (!isPlayerFullscreen && document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+
+            showPlayerOverlay(true);
+            if (!silent) {
+                showToast(isPlayerFullscreen ? 'Chạm màn hình để hiện điều khiển' : 'Đã quay về khung hình cũ', isPlayerFullscreen ? '⛶' : '⤡');
+            }
+        }
+
+        function togglePlayerFullscreen() {
+            setFullscreenState(!isPlayerFullscreen);
+        }
+
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement && isPlayerFullscreen && !(window.MeTubeBridge && typeof window.MeTubeBridge.setFullscreen === 'function')) {
+                setFullscreenState(false, true);
+            }
+        });
+
+        // --- HISTORY ---
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            if (!list) return;
+            if (historyItems.length === 0) {
+                list.innerHTML = `<div class="liquid-glass rounded-3xl p-8 text-center text-[13px] text-gray-500">Chưa có video nào trong lịch sử.</div>`;
+                return;
+            }
+            list.innerHTML = historyItems.map(item => {
+                const pct = Math.min(100, Math.round(((item.progressSec || 0) / (item.durationSec || 600)) * 100));
+                const pubStr = formatPublishedDateTime(item.publishedAt || '');
+                return `
+                <div class="liquid-card rounded-2xl p-2.5 flex items-center gap-3">
+                    <div onclick="playVideo('${item.id}', decodeURIComponent('${safeEncode(item.title)}'), decodeURIComponent('${safeEncode(item.channel)}'), ${item.progressSec || 0}, decodeURIComponent('${safeEncode(item.publishedAt || '')}'))" class="relative w-28 aspect-video rounded-xl overflow-hidden shrink-0 cursor-pointer bg-gray-100">
+                        <img src="https://img.youtube.com/vi/${item.id}/mqdefault.jpg" class="w-full h-full object-cover">
+                        <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-white/90 text-[9px] font-bold text-gray-900">${formatTime(item.progressSec || 0)}</span>
+                        <div class="absolute bottom-0 left-0 right-0 h-1 bg-white/50">
+                            <div class="h-full bg-accent" style="width:${pct}%"></div>
+                        </div>
+                    </div>
+                    <div onclick="playVideo('${item.id}', decodeURIComponent('${safeEncode(item.title)}'), decodeURIComponent('${safeEncode(item.channel)}'), ${item.progressSec || 0}, decodeURIComponent('${safeEncode(item.publishedAt || '')}'))" class="flex-1 min-w-0 cursor-pointer">
+                        <h4 class="text-[13px] font-bold text-gray-900 line-clamp-2 leading-snug">${escapeHtml(item.title)}</h4>
+                        <button type="button" onclick="event.stopPropagation(); openChannelPage(decodeURIComponent('${safeEncode(item.channel)}'))" class="block max-w-full truncate text-[11px] font-semibold text-accent hover:underline active:opacity-70 transition mt-0.5 text-left">${escapeHtml(item.channel)}</button>
+                        <p class="text-[10px] font-semibold text-gray-500 mt-0.5 truncate">Xem tiếp từ ${formatTime(item.progressSec || 0)}${pubStr ? ` • ${escapeHtml(pubStr)}` : ''}</p>
+                    </div>
+                    <button type="button" onclick="removeHistoryItem('${item.id}')" class="w-8 h-8 rounded-full bg-red-50 text-red-500 flex items-center justify-center shrink-0 active:scale-90 transition" title="Xóa">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>`;
+            }).join('');
+        }
+
+        function removeHistoryItem(id) {
+            historyItems = historyItems.filter(i => i.id !== id);
+            safeSet('yt_dub_history', JSON.stringify(historyItems));
+            renderHistory();
+            showToast('Đã xóa video khỏi lịch sử', '🗑️');
+        }
+
+        function clearAllHistory() {
+            historyItems = [];
+            safeSet('yt_dub_history', '[]');
+            renderHistory();
+            showToast('Đã xóa toàn bộ lịch sử', '🧹');
+            if (window.MeTubeBridge) window.MeTubeBridge.clearHistory();
+        }
+
+        // --- CHANNEL HOMEPAGE ---
+        function getChannelProfile(name) {
+            const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '');
+            return {
+                handle: '@' + (slug || 'YouTubeChannel'),
+                subscribers: 'Kênh YouTube',
+                bio: 'Tổng hợp các video thuộc kênh này từ đề xuất và lịch sử xem của bạn.',
+                url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(name)
+            };
+        }
+
+        function getChannelInitials(name) {
+            const parts = String(name || 'YT').trim().split(/\s+/);
+            if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+            return (parts[0] || 'YT').slice(0, 2).toUpperCase();
+        }
+
+        function updateSubscribeButtonUI(name) {
+            const btn = document.getElementById('channel-sub-btn');
+            if (!btn) return;
+            const isSub = subscribedChannels.includes(name);
+            if (isSub) {
+                btn.innerText = 'Đã đăng ký';
+                btn.className = 'flex-1 py-2.5 px-4 rounded-2xl bg-white/90 border border-white text-gray-700 text-[13px] font-semibold active:scale-[0.98] transition whitespace-nowrap';
+            } else {
+                btn.innerText = 'Đăng ký';
+                btn.className = 'flex-1 py-2.5 px-4 rounded-2xl bg-accent text-white text-[13px] font-semibold shadow-sm active:scale-[0.98] transition whitespace-nowrap';
+            }
+        }
+
+        function toggleSubscribeChannel() {
+            if (!currentChannelPage) return;
+            const isSub = subscribedChannels.includes(currentChannelPage);
+            if (isSub) {
+                subscribedChannels = subscribedChannels.filter(c => c !== currentChannelPage);
+                showToast('Đã hủy đăng ký ' + currentChannelPage, '👋');
+            } else {
+                subscribedChannels.push(currentChannelPage);
+                showToast('Đã đăng ký ' + currentChannelPage, '🔔');
+            }
+            safeSet('yt_dub_subscribed', JSON.stringify(subscribedChannels));
+            updateSubscribeButtonUI(currentChannelPage);
+        }
+
+        function renderChannelVideos(channelName) {
+            const list = document.getElementById('channel-videos-list');
+            const countEl = document.getElementById('channel-videos-count');
+            if (!list) return;
+
+            const seen = new Set();
+            const channelVideos = [];
+            [...homeVideos, ...remoteSearchResults].forEach(v => {
+                if (v.channel === channelName && !seen.has(v.id)) {
+                    seen.add(v.id);
+                    channelVideos.push(v);
+                }
+            });
+            historyItems.forEach(h => {
+                if (h.channel === channelName && !seen.has(h.id)) {
+                    seen.add(h.id);
+                    channelVideos.push({ id: h.id, title: h.title, channel: h.channel, duration: formatTime(h.progressSec || 0), views: 'Đã xem gần đây', publishedAt: h.publishedAt || '' });
+                }
+            });
+
+            if (countEl) countEl.innerText = `${channelVideos.length} video`;
+            if (channelVideos.length === 0) {
+                list.innerHTML = `<div class="liquid-glass rounded-3xl p-8 text-center text-[13px] text-gray-500">Chưa có video nào của kênh này.</div>`;
+                return;
+            }
+
+            list.innerHTML = channelVideos.map(v => {
+                const pubStr = formatPublishedDateTime(v.publishedAt || v.uploadDate || v.publishedTime);
+                return `
+                <div onclick="playVideo('${v.id}', decodeURIComponent('${safeEncode(v.title)}'), decodeURIComponent('${safeEncode(v.channel)}'), 0, decodeURIComponent('${safeEncode(v.publishedAt || '')}'))" class="liquid-card rounded-3xl overflow-hidden cursor-pointer active:scale-[0.985] transition">
+                    <div class="relative aspect-video bg-gray-100">
+                        <img src="${v.thumbnailUrl || `https://img.youtube.com/vi/${v.id}/hqdefault.jpg`}" alt="${escapeHtml(v.title)}" class="w-full h-full object-cover">
+                        <span class="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-accent text-white text-[10px] font-bold shadow">AI Dub</span>
+                        <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-white/90 text-gray-900 text-[10px] font-bold">${escapeHtml(v.duration || 'YouTube')}</span>
+                    </div>
+                    <div class="p-3.5 space-y-1">
+                        <h4 class="text-[15px] font-bold text-gray-900 leading-snug">${escapeHtml(v.title)}</h4>
+                        <p class="text-[12px] text-gray-500">${escapeHtml(v.views || '')}${pubStr ? ` • ${escapeHtml(pubStr)}` : ''}</p>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function openChannelPage(channelName) {
+            const name = String(channelName || 'YouTube').trim();
+            if (activeTab && activeTab !== 'channel') previousTab = activeTab;
+            currentChannelPage = name;
+            const profile = getChannelProfile(name);
+
+            document.getElementById('channel-page-avatar').innerText = getChannelInitials(name);
+            document.getElementById('channel-page-name').innerText = name;
+            document.getElementById('channel-page-meta').innerText = `${profile.handle} • ${profile.subscribers}`;
+            document.getElementById('channel-page-bio').innerText = profile.bio;
+            document.getElementById('channel-yt-link').href = profile.url;
+
+            updateSubscribeButtonUI(name);
+            renderChannelVideos(name);
+            switchTab('channel');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function goBackFromChannel() {
+            switchTab(previousTab || 'home');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // --- PLAYER CONTROLS (DUBBING & SRT) ---
+        function toggleDubbing() {
+            dubbingEnabled = !dubbingEnabled;
+            const btn = document.getElementById('dub-toggle-btn');
+            if (dubbingEnabled) {
+                btn.innerText = 'Đang bật';
+                btn.className = 'px-3 py-1.5 rounded-full text-[11px] font-bold bg-accent text-white shadow-sm whitespace-nowrap active:scale-95 transition';
+                showToast('Đã bật lồng tiếng Gemini AI', '🎙️');
+            } else {
+                btn.innerText = 'Đã tắt';
+                btn.className = 'px-3 py-1.5 rounded-full text-[11px] font-bold bg-white/80 text-gray-600 whitespace-nowrap active:scale-95 transition';
+                showToast('Đã tắt lồng tiếng', '🔇');
+            }
+            if (window.MeTubeBridge) window.MeTubeBridge.toggleDub(dubbingEnabled);
+        }
+
+        let dubPanelExpanded = true;
+        function toggleDubPanel() {
+            dubPanelExpanded = !dubPanelExpanded;
+            document.getElementById('dub-panel-body')?.classList.toggle('collapsed', !dubPanelExpanded);
+            document.getElementById('dub-collapse-chevron')?.classList.toggle('rotate-180', dubPanelExpanded);
+            document.getElementById('dub-collapse-btn')?.setAttribute('aria-expanded', String(dubPanelExpanded));
+        }
+
+        function exportSrtFile() {
+            const sub = document.getElementById('sub-vi')?.innerText || '';
+            if (!sub.trim()) {
+                showToast('Chưa có phụ đề để xuất file .SRT', 'ℹ️');
+                return;
+            }
+            const srt = `1\n00:00:01,000 --> 00:00:04,000\n${sub}\n`;
+            const blob = new Blob([srt], { type: 'text/plain;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'phude-ai.srt';
+            a.click();
+            showToast('Đã xuất file phụ đề .SRT', '📄');
+        }
+
+        // --- SOURCE LANGUAGE MODAL ---
+        function updateSourceLangUI() {
+            const found = subtitleLanguages.find(l => l.id === currentSourceLang) || subtitleLanguages[0];
+            const labelEl = document.getElementById('dub-lang-label');
+            if (labelEl) labelEl.innerText = `${found.shortLabel} → Tiếng Việt`;
+        }
+
+        function renderLangModal() {
+            const list = document.getElementById('lang-options-list');
+            const searchInput = document.getElementById('lang-search-input');
+            if (!list) return;
+            const q = (searchInput?.value || '').trim().toLowerCase();
+            const filtered = subtitleLanguages.filter(l =>
+                !q || l.label.toLowerCase().includes(q) || l.shortLabel.toLowerCase().includes(q) || l.desc.toLowerCase().includes(q) || l.id.toLowerCase().includes(q)
+            );
+            if (!filtered.length) {
+                list.innerHTML = `<div class="py-8 text-center text-[13px] text-gray-500">Không tìm thấy ngôn ngữ phù hợp.</div>`;
+                return;
+            }
+            list.innerHTML = filtered.map(l => {
+                const active = l.id === currentSourceLang;
+                return `
+                <button type="button" onclick="selectSourceLanguage('${l.id}')" class="w-full px-3.5 py-3 rounded-2xl flex items-center justify-between gap-2 text-left transition active:scale-[0.98] ${active ? 'bg-accent-soft border border-accent/40 shadow-sm' : 'bg-white/75 border border-white/90 hover:bg-white'}">
+                    <div class="min-w-0 flex-1">
+                        <div class="text-[14px] font-semibold truncate ${active ? 'text-accent' : 'text-gray-900'}">${escapeHtml(l.label)}</div>
+                        <div class="text-[11px] text-gray-500 mt-0.5 truncate">${escapeHtml(l.desc)}</div>
+                    </div>
+                    <div class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${active ? 'bg-accent text-white shadow-sm' : 'border-2 border-gray-300/90'}">
+                        ${active ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>' : ''}
+                    </div>
+                </button>`;
+            }).join('');
+        }
+
+        function openLangModal() {
+            const searchInput = document.getElementById('lang-search-input');
+            if (searchInput) searchInput.value = '';
+            renderLangModal();
+            document.getElementById('lang-modal')?.classList.remove('hidden');
+        }
+        function closeLangModal() { document.getElementById('lang-modal')?.classList.add('hidden'); }
+        function selectSourceLanguage(langId) {
+            const found = subtitleLanguages.find(l => l.id === langId) || subtitleLanguages[0];
+            currentSourceLang = found.id;
+            safeSet('yt_dub_source_lang', found.id);
+            updateSourceLangUI();
+            closeLangModal();
+            showToast(found.id === 'auto' ? 'Phụ đề: Tự động phát hiện' : `Phụ đề: ${found.shortLabel}`, '🌐');
+        }
+
+        // --- URL MODAL ---
+        function openUrlModal() { document.getElementById('url-modal')?.classList.remove('hidden'); }
+        function closeUrlModal() { document.getElementById('url-modal')?.classList.add('hidden'); }
+        function loadCustomUrl() {
+            const val = document.getElementById('custom-yt-url').value.trim();
+            const match = val.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
+            if (!match) { showToast('Link YouTube chưa hợp lệ', '⚠️'); return; }
+            closeUrlModal();
+            playVideo(match[1], 'Video YouTube', 'YouTube', 0, '');
+        }
+
+        // --- API KEY ---
+        let apiKeyLocked = !!safeGet('gemini_api_key');
+        function updateApiKeyUI() {
+            const input = document.getElementById('api-key-input');
+            const btn = document.getElementById('api-key-btn');
+            const status = document.getElementById('api-key-status');
+            const saved = safeGet('gemini_api_key') || '';
+            if (apiKeyLocked && saved) {
+                input.value = saved;
+                input.disabled = true;
+                btn.innerText = 'Chỉnh sửa';
+                status.innerText = 'Đã lưu';
+                status.className = 'text-[11px] font-semibold text-accent';
+            } else {
+                input.disabled = false;
+                btn.innerText = 'Lưu';
+                status.innerText = saved ? 'Đang chỉnh sửa' : 'Chưa lưu';
+                status.className = 'text-[11px] font-semibold text-gray-500';
+            }
+        }
+        function toggleSaveApiKey() {
+            const input = document.getElementById('api-key-input');
+            if (apiKeyLocked) {
+                apiKeyLocked = false;
+                updateApiKeyUI();
+                input.focus();
+            } else {
+                const val = input.value.trim();
+                if (!val) { showToast('Vui lòng dán API Key trước', '⚠️'); return; }
+                safeSet('gemini_api_key', val);
+                apiKeyLocked = true;
+                updateApiKeyUI();
+                showToast('Đã lưu Gemini API Key', '🔐');
+            }
+        }
+
+        // --- VOICE MODAL ---
+        function renderVoiceModal() {
+            const list = document.getElementById('voice-options-list');
+            if (!list) return;
+            list.innerHTML = geminiVoices.map(v => {
+                const active = v.id === currentGeminiVoice;
+                return `
+                <button type="button" onclick="selectGeminiVoice('${v.id}')" class="w-full px-3.5 py-3 rounded-2xl flex items-center justify-between text-left transition active:scale-[0.98] ${active ? 'bg-accent-soft border border-accent/40 shadow-sm' : 'bg-white/75 border border-white/90 hover:bg-white'}">
+                    <div>
+                        <div class="text-[14px] font-semibold ${active ? 'text-accent' : 'text-gray-900'}">${v.label}</div>
+                        <div class="text-[11px] text-gray-500 mt-0.5">${v.desc}</div>
+                    </div>
+                    <div class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${active ? 'bg-accent text-white shadow-sm' : 'border-2 border-gray-300/90'}">
+                        ${active ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>' : ''}
+                    </div>
+                </button>`;
+            }).join('');
+        }
+        function openVoiceModal() { renderVoiceModal(); document.getElementById('voice-modal')?.classList.remove('hidden'); }
+        function closeVoiceModal() { document.getElementById('voice-modal')?.classList.add('hidden'); }
+        function selectGeminiVoice(voiceId) {
+            currentGeminiVoice = voiceId;
+            safeSet('gemini_voice_name', voiceId);
+            const found = geminiVoices.find(v => v.id === voiceId);
+            if (found) document.getElementById('gemini-voice-label').innerText = found.label;
+            closeVoiceModal();
+            showToast('Đã chọn giọng: ' + voiceId, '🎙️');
+        }
+
+        // --- NATIVE ANDROID BRIDGE CALLBACKS ---
+        function normalizeVideoItem(item) {
+            return {
+                id: item.id,
+                title: item.title || 'Video YouTube',
+                channel: item.channel || 'YouTube',
+                category: item.category || 'Tất cả',
+                duration: item.duration || 'YouTube',
+                views: item.views || '',
+                publishedAt: item.publishedAt || item.uploadDate || item.publishedTime || '',
+                thumbnailUrl: item.thumbnailUrl || ''
+            };
+        }
+
+        window.MeTubeNative = {
+            onHomeFeed(results) {
+                isFeedLoading = false;
+                feedErrorMessage = '';
+                homeVideos = (results || []).map(normalizeVideoItem);
+                renderVideos();
+            },
+            onGoogleAccountChanged(account) {
+                if (account && (account.email || account.name)) {
+                    googleAccount = {
+                        name: account.name || 'Tài khoản Google',
+                        email: account.email || '',
+                        photoUrl: account.photoUrl || ''
+                    };
+                    safeSet('yt_dub_google_account', JSON.stringify(googleAccount));
+                    showToast(`Đã đăng nhập: ${googleAccount.name}`, '✅');
+                } else {
+                    googleAccount = null;
+                    safeRemove('yt_dub_google_account');
+                }
+                updateGoogleAccountUI();
+                requestHomeFeed(true);
+            },
+            onNotifications(items) {
+                notifications = Array.isArray(items) ? items.map(n => ({ ...n, read: Boolean(n.read) })) : [];
+                updateNotifDot();
+            },
+            onSearchSuggestions(query, suggestions) {
+                const current = (document.getElementById('search-input')?.value || '').trim();
+                if (current.toLowerCase() !== String(query || '').toLowerCase()) return;
+                remoteSuggestions = Array.isArray(suggestions) ? suggestions.filter(Boolean).map(String) : [];
+                renderSearchSuggestions();
+            },
+            onSearchResults(query, results) {
+                const current = (document.getElementById('search-input')?.value || '').trim();
+                const normalized = (results || []).map(normalizeVideoItem);
+
+                // Nếu đang ở trạng thái tải feed đề xuất trang chủ (chưa nhập từ khóa)
+                if (!current && isFeedLoading) {
+                    isFeedLoading = false;
+                    homeVideos = normalized;
+                    renderVideos();
+                    return;
+                }
+
+                if (current.toLowerCase() !== String(query || '').toLowerCase()) return;
+                remoteSearchResults = normalized;
+                renderVideos();
+                if (document.activeElement === document.getElementById('search-input')) {
+                    renderSearchSuggestions();
+                }
+            },
+            onPlaybackProgress(currSec, durSec, playing) {
+                if (typeof playing === 'boolean') {
+                    isVideoPlaying = playing;
+                    updatePlayPauseIcon();
+                }
+                updateTimelineUI(currSec, durSec);
+            },
+            onStreamReady() {
+                const frame = document.getElementById('yt-iframe');
+                if (frame) frame.style.visibility = 'hidden';
+            },
+            onPlaybackFallback() {
+                const frame = document.getElementById('yt-iframe');
+                if (!frame) return;
+                const id = window.meTubeCurrentVideoId;
+                if (id) frame.src = 'https://www.youtube.com/embed/' + encodeURIComponent(id) + '?autoplay=1&controls=0&enablejsapi=1&rel=0&playsinline=1';
+                frame.style.visibility = 'visible';
+                showToast('Đang chuyển về trình phát dự phòng', '▶️');
+            },
+            onExtractionError(action, message) {
+                if (action === 'playVideo') this.onPlaybackFallback();
+                if (action === 'loadHomeFeed') {
+                    isFeedLoading = false;
+                    feedErrorMessage = message || 'Không thể tải video đề xuất từ YouTube.';
+                    renderVideos();
+                }
+                showToast(message || 'Không thể kết nối YouTube', '⚠️');
+            },
+            onFullscreenChanged(fullscreen) {
+                setFullscreenState(Boolean(fullscreen), true);
+            }
+        };
+
+        // Lắng nghe tiến độ YouTube IFrame API postMessage (nếu chạy bằng iframe)
+        window.addEventListener('message', event => {
+            try {
+                if (typeof event.data !== 'string') return;
+                const data = JSON.parse(event.data);
+                if (data.event === 'infoDelivery' && data.info) {
+                    if (typeof data.info.currentTime === 'number' || typeof data.info.duration === 'number') {
+                        updateTimelineUI(
+                            data.info.currentTime ?? currentTimeSec,
+                            data.info.duration ?? totalDurationSec
+                        );
+                    }
+                    if (typeof data.info.playerState === 'number') {
+                        isVideoPlaying = data.info.playerState === 1;                        updatePlayPauseIcon();
+                    }
+                }
+            } catch (e) {}
+        });
+
+        // Search input listeners
+        let nativeSearchTimer = null;
+        const nativeSearchInput = document.getElementById('search-input');
+        const searchContainer = document.getElementById('search-container');
+
+        if (nativeSearchInput) {
+            nativeSearchInput.addEventListener('focus', () => renderSearchSuggestions());
+            nativeSearchInput.addEventListener('input', () => {
+                clearTimeout(nativeSearchTimer);
+                remoteSearchResults = [];
+                remoteSuggestions = [];
+                updateSearchClearBtn();
+                renderVideos();
+                renderSearchSuggestions();
+
+                const query = nativeSearchInput.value.trim();
+                if (query.length < 2) return;
+                nativeSearchTimer = setTimeout(() => {
+                    if (window.MeTubeBridge) {
+                        if (typeof window.MeTubeBridge.getSuggestions === 'function') {
+                            window.MeTubeBridge.getSuggestions(query);
+                        }
+                        window.MeTubeBridge.search(query);
+                    }
+                }, 350);
+            });
+            nativeSearchInput.addEventListener('keydown', event => {
+                if (event.key === 'Enter') {
+                    clearTimeout(nativeSearchTimer);
+                    const query = nativeSearchInput.value.trim();
+                    hideSearchSuggestions();
+                    if (query.length >= 2) {
+                        saveRecentSearch(query);
+                        if (window.MeTubeBridge) window.MeTubeBridge.search(query);
+                    }
+                } else if (event.key === 'Escape') {
+                    hideSearchSuggestions();
+                    nativeSearchInput.blur();
+                }
+            });
+        }
+
+        document.addEventListener('click', event => {
+            if (searchContainer && !searchContainer.contains(event.target)) {
+                hideSearchSuggestions();
+            }
+        });
+
+        // --- INIT ---
+        const savedVoiceObj = geminiVoices.find(v => v.id === currentGeminiVoice);
+        if (savedVoiceObj) document.getElementById('gemini-voice-label').innerText = savedVoiceObj.label;
+        updateSourceLangUI();
+        updatePlayerSettingsUI();
+        updateGoogleAccountUI();
+        updateNotifDot();
+        updateSearchClearBtn();
+        updateRangeFill(document.getElementById('orig-vol-slider'), 'orig-vol-val');
+        updateRangeFill(document.getElementById('dub-vol-slider'), 'dub-vol-val');
+        updateApiKeyUI();
+        renderHistory();
+        requestHomeFeed(false);
+    </script>
+</body>
+</html>
