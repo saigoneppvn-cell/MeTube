@@ -593,7 +593,7 @@
 
         function playVideo(id, title, channel, startSec = 0) {
             currentVideoChannel = channel;
-            document.getElementById('yt-iframe').src = `https://www.youtube.com/embed/${id}?start=${startSec}&autoplay=1&rel=0`;
+            window.meTubeCurrentVideoId = id;\n            document.getElementById('yt-iframe').src = 'about:blank';
             document.getElementById('player-title').innerText = title;
             document.getElementById('player-channel').innerText = channel;
 
@@ -980,9 +980,16 @@
                 const frame = document.getElementById('yt-iframe');
                 if (frame) frame.style.visibility = 'hidden';
             },
-            onExtractionError(action, message) {
+            onPlaybackFallback() {
                 const frame = document.getElementById('yt-iframe');
-                if (frame) frame.style.visibility = 'visible';
+                if (!frame) return;
+                const id = window.meTubeCurrentVideoId;
+                if (id) frame.src = 'https://www.youtube.com/embed/' + encodeURIComponent(id) + '?autoplay=1&rel=0';
+                frame.style.visibility = 'visible';
+                if (typeof showToast === 'function') showToast('Đang chuyển về trình phát dự phòng', '▶️');
+            },
+            onExtractionError(action, message) {
+                if (action === 'playVideo') this.onPlaybackFallback();
                 if (typeof showToast === 'function') showToast(message || 'Không thể kết nối YouTube', '⚠️');
             }
         };
