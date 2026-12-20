@@ -54,6 +54,12 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
             settings.allowUniversalAccessFromFileURLs = false
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setSupportMultipleWindows(false)
+            settings.mediaPlaybackRequiresUserGesture = false
+            setOnScrollChangeListener { _, _, _, _, _ ->
+                playerView?.takeIf { it.visibility == View.VISIBLE }?.let { overlay ->
+                    placePlayerOverVideoFrame(overlay) { }
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     return request?.isForMainFrame == true &&
@@ -183,24 +189,42 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
     private val renderedFrameListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             runOnUiThread {
-                playerView?.animate()?.alpha(1f)?.setDuration(120)?.start()
+                val overlay = playerView
+                if (overlay == null || overlay.visibility != View.VISIBLE ||
+                    overlay.width <= 1 || overlay.height <= 1
+                ) {
+                    Log.e(TAG, "First frame received but player overlay is not visible or has no size")
+                    player?.volume = 0f
+                    overlay?.visibility = View.GONE
+                    binding.webView.evaluateJavascript(
+                        "window.MeTubeNative && window.MeTubeNative.onPlaybackFallback && window.MeTubeNative.onPlaybackFallback();",
+                        null
+                    )
+                    return@runOnUiThread
+                }
+                overlay.alpha = 1f
                 player?.volume = 1f
                 binding.webView.evaluateJavascript(
                     "window.MeTubeNative && window.MeTubeNative.onStreamReady && window.MeTubeNative.onStreamReady();",
                     null
                 )
-                Log.d(TAG, "Native video first frame rendered")
+                Log.d(TAG, "Native video first frame rendered at ${overlay.width}x${overlay.height}")
             }
         }
 
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-            Log.e(TAG, "Media3 playback error code=${error.errorCodeName}", error)
-            player?.volume = 0f
-            playerView?.alpha = 0f
-            binding.webView.evaluateJavascript(
-                "window.MeTubeNative && window.MeTubeNative.onPlaybackFallback && window.MeTubeNative.onPlaybackFallback();",
-                null
-            )
+            runOnUiThread {
+                Log.e(TAG, "Media3 playback error code=${error.errorCodeName}", error)
+                player?.volume = 0f
+                playerView?.apply {
+                    alpha = 0f
+                    visibility = View.GONE
+                }
+                binding.webView.evaluateJavascript(
+                    "window.MeTubeNative && window.MeTubeNative.onPlaybackFallback && window.MeTubeNative.onPlaybackFallback();",
+                    null
+                )
+            }
         }
     }
 
@@ -224,17 +248,28 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
                 val decoded = JSONTokener(raw).nextValue()
                 val rect = if (decoded is String) JSONArray(decoded) else decoded as JSONArray
                 val density = resources.displayMetrics.density
-                val width = (rect.getDouble(2) * density).toInt().coerceAtLeast(1)
-                val height = (rect.getDouble(3) * density).toInt().coerceAtLeast(1)
-                if (width <= 1 || height <= 1) throw IllegalStateException("Video frame has no visible size")
+                val cssWidth = rect.getDouble(2)
+                val cssHeight = rect.getDouble(3)
+                if (cssWidth <= 1.0 || cssHeight <= 1.0) {
+                    throw IllegalStateException("Video frame has no visible size")
+                }
+                val width = (cssWidth * density).toInt()
+                val height = (cssHeight * density).toInt()
                 val params = FrameLayout.LayoutParams(width, height, Gravity.TOP or Gravity.START)
                 params.leftMargin = binding.webView.left + (rect.getDouble(0) * density).toInt()
                 params.topMargin = binding.webView.top + (rect.getDouble(1) * density).toInt()
                 view.layoutParams = params
                 view.visibility = View.VISIBLE
                 view.bringToFront()
-                onReady()
-                Log.d(TAG, "Player overlay positioned ${width}x${height}")
+                view.post {
+                    if (view.visibility == View.VISIBLE && view.width > 1 && view.height > 1) {
+                        onReady()
+                        Log.d(TAG, "Player overlay positioned ${view.width}x${view.height}")
+                    } else {
+                        view.visibility = View.GONE
+                        Log.e(TAG, "Player overlay layout did not produce a visible surface")
+                    }
+                }
             } catch (error: Exception) {
                 Log.e(TAG, "Could not position native player; keeping iframe fallback", error)
                 view.visibility = View.GONE
