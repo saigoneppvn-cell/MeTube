@@ -21,7 +21,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ImageButton
-import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -403,33 +402,9 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         view.findViewById<ImageButton>(R.id.btn_player_fullscreen)?.setOnClickListener {
             onSetFullscreen(!isFullscreen)
         }
-        view.findViewById<ImageButton>(R.id.btn_player_settings)?.setOnClickListener { anchor ->
-            showNativeSettingsMenu(anchor)
+        view.findViewById<ImageButton>(R.id.btn_player_settings)?.setOnClickListener {
+            binding.webView.evaluateJavascript("window.openPlayerSettingsModal && window.openPlayerSettingsModal();", null)
         }
-    }
-
-    private fun showNativeSettingsMenu(anchor: View) {
-        val rootMenu = PopupMenu(this, anchor)
-        val qualitySub = rootMenu.menu.addSubMenu("Chất lượng ($selectedQuality)")
-        listOf("auto", "1080p", "720p", "480p", "360p", "240p").forEachIndexed { index, quality ->
-            val label = if (quality == "auto") "Tự động" else quality
-            qualitySub.add(1, 100 + index, index, label).setOnMenuItemClickListener {
-                onSetVideoQuality(quality)
-                Toast.makeText(this, "Giới hạn chất lượng: $label", Toast.LENGTH_SHORT).show()
-                true
-            }
-        }
-
-        val speedSub = rootMenu.menu.addSubMenu("Tốc độ (${selectedSpeed}x)")
-        listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f).forEachIndexed { index, speed ->
-            val label = if (speed == 1.0f) "1× (Chuẩn)" else "${speed}×"
-            speedSub.add(2, 200 + index, index, label).setOnMenuItemClickListener {
-                onSetPlaybackSpeed(speed)
-                Toast.makeText(this, "Tốc độ: $label", Toast.LENGTH_SHORT).show()
-                true
-            }
-        }
-        rootMenu.show()
     }
 
     private val renderedFrameListener = object : Player.Listener {
