@@ -19,6 +19,34 @@
         }
 
         html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+            overscroll-behavior-x: none;
+        }
+
+        #player-frame-wrap {
+            position: relative;
+            width: 100%;
+            max-width: 100%;
+            aspect-ratio: 16 / 9;
+            overflow: hidden;
+            contain: layout paint size;
+            background: #000;
+        }
+
+        #player-frame-wrap:not(.is-fullscreen) #yt-iframe {
+            position: absolute !important;
+            inset: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+            max-width: 100% !important;
+            max-height: 100% !important;
+            margin: 0 !important;
+            transform: none !important;
+            object-fit: contain;
+        }
+
+        html, body {
             margin: 0;
             padding: 0;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -732,6 +760,7 @@
         let homeVideos = [];
         let remoteSearchResults = [];
         let remoteSuggestions = [];
+        let isSearchPending = false;
         let isFeedLoading = false;
         let feedErrorMessage = '';
         let notifications = [];
@@ -1093,6 +1122,7 @@
             input.value = '';
             remoteSearchResults = [];
             remoteSuggestions = [];
+            isSearchPending = false;
             updateSearchClearBtn();
             renderVideos();
             hideSearchSuggestions();
@@ -1170,6 +1200,8 @@
             renderVideos();
             renderSearchSuggestions();
             input.focus();
+            isSearchPending = text.trim().length >= 2;
+            if (isSearchPending) renderVideos();
             if (text.trim().length >= 2 && window.MeTubeBridge) {
                 if (typeof window.MeTubeBridge.getSuggestions === 'function') {
                     window.MeTubeBridge.getSuggestions(text.trim());
@@ -1186,6 +1218,8 @@
             saveRecentSearch(text);
             hideSearchSuggestions();
             renderVideos();
+            isSearchPending = text.trim().length >= 2;
+            if (isSearchPending) renderVideos();
             if (text.trim().length >= 2 && window.MeTubeBridge) {
                 window.MeTubeBridge.search(text.trim());
             }
@@ -1227,6 +1261,11 @@
             if (!list) return;
 
             if (isFeedLoading && !q) {
+                list.innerHTML = renderFeedSkeleton();
+                return;
+            }
+
+            if (q && isSearchPending && !remoteSearchResults.length) {
                 list.innerHTML = renderFeedSkeleton();
                 return;
             }
@@ -1515,6 +1554,67 @@
             showToast(`Tốc độ phát: ${val}×`, '⚡');
         }
 
+        // Reset stale WebView/player geometry after Android orientation/fullscreen transitions.
+        window.metubeResetPlayerLayout = function() {
+            const wrap = document.getElementById('player-frame-wrap');
+            if (!wrap || wrap.classList.contains('is-fullscreen')) return;
+            window.scrollTo(0, 0);
+            document.documentElement.scrollLeft = 0;
+            if (document.body) document.body.scrollLeft = 0;
+
+            [wrap, document.getElementById('yt-iframe'),
+                document.getElementById('player-tap-layer'),
+                document.getElementById('player-empty-state'),
+                document.getElementById('player-overlay-controls')].forEach(el => {
+                if (!el) return;
+                el.style.left = '';
+                el.style.right = '';
+                el.style.top = '';
+                el.style.bottom = '';
+                el.style.marginLeft = '';
+                el.style.marginTop = '';
+                el.style.transform = '';
+                if (el !== wrap) {
+                    el.style.width = '';
+                    el.style.height = '';
+                    el.style.maxWidth = '';
+                    el.style.maxHeight = '';
+                }
+            });
+
+            wrap.style.maxWidth = '100%';
+            wrap.style.width = '100%';
+            wrap.style.overflow = 'hidden';
+            wrap.style.aspectRatio = '16 / 9';
+            const frame = document.getElementById('yt-iframe');
+            if (frame) {
+                frame.style.position = 'absolute';
+                frame.style.inset = '0';
+                frame.style.width = '100%';
+                frame.style.height = '100%';
+                frame.style.maxWidth = '100%';
+                frame.style.maxHeight = '100%';
+                frame.style.margin = '0';
+                frame.style.transform = 'none';
+            }
+            void wrap.offsetHeight;
+            const fireResize = () => {
+                window.dispatchEvent(new Event('resize'));
+                void wrap.getBoundingClientRect().width;
+            };
+            requestAnimationFrame(fireResize);
+            setTimeout(fireResize, 150);
+            setTimeout(fireResize, 350);
+        };
+
+        ['fullscreenchange', 'webkitfullscreenchange', 'orientationchange'].forEach(eventName => {
+            document.addEventListener(eventName, () => {
+                if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                    window.metubeResetPlayerLayout();
+                }
+            });
+        });
+
         // --- FULLSCREEN CONTROL ---
         function setFullscreenState(nextState, silent = false) {
             isPlayerFullscreen = Boolean(nextState);
@@ -1546,6 +1646,7 @@
                 document.exitFullscreen().catch(() => {});
             }
 
+            if (!isPlayerFullscreen) window.metubeResetPlayerLayout();
             showPlayerOverlay(true);
             if (!silent) {
                 showToast(isPlayerFullscreen ? 'Chạm màn hình để hiện điều khiển' : 'Đã quay về khung hình cũ', isPlayerFullscreen ? '⛶' : '⤡');
@@ -1944,6 +2045,7 @@
                 }
 
                 if (current.toLowerCase() !== String(query || '').toLowerCase()) return;
+                isSearchPending = false;
                 remoteSearchResults = normalized;
                 renderVideos();
                 if (document.activeElement === document.getElementById('search-input')) {
@@ -1970,6 +2072,11 @@
                 showToast('Đang chuyển về trình phát dự phòng', '▶️');
             },
             onExtractionError(action, message) {
+                if (action === 'search') {
+                    isSearchPending = false;
+                    remoteSearchResults = [];
+                    renderVideos();
+                }
                 if (action === 'playVideo') this.onPlaybackFallback();
                 if (action === 'loadHomeFeed') {
                     isFeedLoading = false;
@@ -2018,7 +2125,13 @@
                 renderSearchSuggestions();
 
                 const query = nativeSearchInput.value.trim();
-                if (query.length < 2) return;
+                isSearchPending = query.length >= 2;
+                if (query.length < 2) {
+                    isSearchPending = false;
+                    renderVideos();
+                    return;
+                }
+                renderVideos();
                 nativeSearchTimer = setTimeout(() => {
                     if (window.MeTubeBridge) {
                         if (typeof window.MeTubeBridge.getSuggestions === 'function') {
@@ -2034,6 +2147,8 @@
                     const query = nativeSearchInput.value.trim();
                     hideSearchSuggestions();
                     if (query.length >= 2) {
+                        isSearchPending = true;
+                        renderVideos();
                         saveRecentSearch(query);
                         if (window.MeTubeBridge) window.MeTubeBridge.search(query);
                     }
