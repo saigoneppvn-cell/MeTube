@@ -3,16 +3,33 @@ package com.metube.app.bridge
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
+import com.metube.app.youtube.ResolvedYouTubeStream
+import com.metube.app.youtube.YouTubeExtractorRepository
+import com.metube.app.youtube.YouTubeSearchItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** Minimal bridge. Never transfer media or base64 payloads through JavaScriptInterface. */
-class MeTubeBridge(private val callbacks: Callbacks) {
+/** Four-method JavaScript bridge. Network extraction never runs on the WebView/main thread. */
+class MeTubeBridge(
+    private val callbacks: Callbacks,
+    private val repository: YouTubeExtractorRepository = YouTubeExtractorRepository()
+) {
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     interface Callbacks {
         fun onPlayVideo(videoId: String, title: String, channel: String, startSec: Int)
         fun onSearch(query: String)
         fun onToggleDub(enabled: Boolean)
         fun onClearHistory()
+        fun onSearchResults(query: String, results: List<YouTubeSearchItem>)
+        fun onStreamResolved(videoId: String, title: String, channel: String, startSec: Int, stream: ResolvedYouTubeStream)
+        fun onExtractionError(action: String, message: String)
     }
 
     @JavascriptInterface
@@ -20,13 +37,43 @@ class MeTubeBridge(private val callbacks: Callbacks) {
         val safeId = videoId.takeIf { VIDEO_ID.matches(it) } ?: return
         val safeTitle = title.take(300)
         val safeChannel = channel.take(200)
-        mainHandler.post { callbacks.onPlayVideo(safeId, safeTitle, safeChannel, startSec.coerceAtLeast(0)) }
+        val safeStart = startSec.coerceAtLeast(0)
+        mainHandler.post { callbacks.onPlayVideo(safeId, safeTitle, safeChannel, safeStart) }
+
+        scope.launch {
+            try {
+                val stream = repository.resolve(safeId)
+                withContext(Dispatchers.Main) {
+                    callbacks.onStreamResolved(safeId, safeTitle, safeChannel, safeStart, stream)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                withContext(Dispatchers.Main) {
+                    callbacks.onExtractionError("playVideo", error.message ?: "Không lấy được luồng video")
+                }
+            }
+        }
     }
 
     @JavascriptInterface
     fun search(query: String) {
         val safeQuery = query.trim().take(200)
-        if (safeQuery.isNotEmpty()) mainHandler.post { callbacks.onSearch(safeQuery) }
+        if (safeQuery.isEmpty()) return
+        mainHandler.post { callbacks.onSearch(safeQuery) }
+
+        scope.launch {
+            try {
+                val results = repository.search(safeQuery)
+                withContext(Dispatchers.Main) { callbacks.onSearchResults(safeQuery, results) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                withContext(Dispatchers.Main) {
+                    callbacks.onExtractionError("search", error.message ?: "Không tìm được video")
+                }
+            }
+        }
     }
 
     @JavascriptInterface
@@ -37,6 +84,10 @@ class MeTubeBridge(private val callbacks: Callbacks) {
     @JavascriptInterface
     fun clearHistory() {
         mainHandler.post { callbacks.onClearHistory() }
+    }
+
+    fun shutdown() {
+        scope.cancel()
     }
 
     private companion object {
