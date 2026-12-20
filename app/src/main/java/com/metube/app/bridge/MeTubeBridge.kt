@@ -14,7 +14,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Four-method JavaScript bridge. Network extraction never runs on the WebView/main thread. */
+/** JavaScript bridge. Network extraction never runs on the WebView/main thread. */
 class MeTubeBridge(
     private val callbacks: Callbacks,
     private val repository: YouTubeExtractorRepository = YouTubeExtractorRepository()
@@ -30,6 +30,12 @@ class MeTubeBridge(
         fun onSearchResults(query: String, results: List<YouTubeSearchItem>)
         fun onStreamResolved(videoId: String, title: String, channel: String, startSec: Int, stream: ResolvedYouTubeStream)
         fun onExtractionError(action: String, message: String)
+        fun onSetPlayerVisible(visible: Boolean)
+        fun onSetVideoQuality(qualityId: String)
+        fun onSetPlaybackSpeed(speed: Float)
+        fun onSetFullscreen(fullscreen: Boolean)
+        fun onSeekTo(positionSec: Long)
+        fun onSetPlaying(playing: Boolean)
     }
 
     @JavascriptInterface
@@ -84,6 +90,39 @@ class MeTubeBridge(
     @JavascriptInterface
     fun clearHistory() {
         mainHandler.post { callbacks.onClearHistory() }
+    }
+
+    @JavascriptInterface
+    fun setPlayerVisible(visible: Boolean) {
+        mainHandler.post { callbacks.onSetPlayerVisible(visible) }
+    }
+
+    @JavascriptInterface
+    fun setVideoQuality(qualityId: String) {
+        val safe = qualityId.trim().lowercase().take(16)
+        mainHandler.post { callbacks.onSetVideoQuality(safe) }
+    }
+
+    @JavascriptInterface
+    fun setPlaybackSpeed(speed: Double) {
+        val safe = speed.toFloat().takeIf { it.isFinite() }?.coerceIn(0.25f, 2.0f) ?: 1.0f
+        mainHandler.post { callbacks.onSetPlaybackSpeed(safe) }
+    }
+
+    @JavascriptInterface
+    fun setFullscreen(fullscreen: Boolean) {
+        mainHandler.post { callbacks.onSetFullscreen(fullscreen) }
+    }
+
+    @JavascriptInterface
+    fun seekTo(positionSec: Long) {
+        val safe = positionSec.coerceAtLeast(0L)
+        mainHandler.post { callbacks.onSeekTo(safe) }
+    }
+
+    @JavascriptInterface
+    fun setPlaying(playing: Boolean) {
+        mainHandler.post { callbacks.onSetPlaying(playing) }
     }
 
     fun shutdown() {
