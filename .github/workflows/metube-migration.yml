@@ -1,6 +1,7 @@
 name: MeTube source migration
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - metube-migration-bootstrap
