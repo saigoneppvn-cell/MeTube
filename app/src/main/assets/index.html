@@ -980,6 +980,11 @@
                 const frame = document.getElementById('yt-iframe');
                 if (frame) frame.style.visibility = 'hidden';
             },
+            onPlaybackFallback() {
+                const frame = document.getElementById('yt-iframe');
+                if (frame) frame.style.visibility = 'visible';
+                if (typeof showToast === 'function') showToast('Đang chuyển về trình phát dự phòng', '▶️');
+            },
             onExtractionError(action, message) {
                 const frame = document.getElementById('yt-iframe');
                 if (frame) frame.style.visibility = 'visible';
