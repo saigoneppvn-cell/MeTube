@@ -2,6 +2,7 @@ package com.metube.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
@@ -21,6 +22,9 @@ import android.widget.ImageButton
 import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.core.view.WindowCompat
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
@@ -39,6 +43,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 class MainActivity : Activity(), MeTubeBridge.Callbacks {
     private lateinit var binding: ActivityMainBinding
@@ -50,6 +57,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
     private var isFullscreen = false
     private var selectedQuality = "auto"
     private var selectedSpeed = 1.0f
+    @Volatile private var youtubeAccessToken: String? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val progressRunnable = object : Runnable {
@@ -94,6 +102,130 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
             bridge = MeTubeBridge(this@MainActivity)
             addJavascriptInterface(bridge, "MeTubeBridge")
             loadUrl("file:///android_asset/index.html")
+        }
+    }
+
+    override fun getYouTubeAccessToken(): String? = youtubeAccessToken
+
+    override fun onSignInGoogle() {
+        val request = AuthorizationRequest.builder()
+            .setRequestedScopes(
+                listOf(
+                    Scope(YOUTUBE_READONLY_SCOPE),
+                    Scope("openid"),
+                    Scope("https://www.googleapis.com/auth/userinfo.email"),
+                    Scope("https://www.googleapis.com/auth/userinfo.profile")
+                )
+            )
+            .build()
+        Identity.getAuthorizationClient(this)
+            .authorize(request)
+            .addOnSuccessListener { result ->
+                if (result.hasResolution()) {
+                    val pendingIntent = result.pendingIntent
+                    if (pendingIntent == null) {
+                        showGoogleAuthError("Google không trả về yêu cầu cấp quyền.")
+                    } else {
+                        try {
+                            startIntentSenderForResult(
+                                pendingIntent.intentSender,
+                                REQUEST_AUTHORIZE_YOUTUBE,
+                                null, 0, 0, 0
+                            )
+                        } catch (error: Exception) {
+                            showGoogleAuthError(error.message ?: "Không mở được màn hình cấp quyền Google.")
+                        }
+                    }
+                } else {
+                    acceptGoogleAuthorization(result.accessToken)
+                }
+            }
+            .addOnFailureListener { error ->
+                showGoogleAuthError(error.message ?: "Không thể kết nối Google.")
+            }
+    }
+
+    override fun onSignOutGoogle() {
+        youtubeAccessToken = null
+        binding.webView.evaluateJavascript(
+            "window.MeTubeNative && window.MeTubeNative.onGoogleAccountChanged(null);",
+            null
+        )
+        Toast.makeText(this, "Đã ngắt kết nối Google trên thiết bị", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onSyncGoogleAccount() {
+        if (youtubeAccessToken.isNullOrBlank()) {
+            onSignInGoogle()
+        } else {
+            binding.webView.evaluateJavascript(
+                "if (typeof requestHomeFeed === 'function') requestHomeFeed(true);",
+                null
+            )
+        }
+    }
+
+    private fun acceptGoogleAuthorization(accessToken: String?) {
+        if (accessToken.isNullOrBlank()) {
+            showGoogleAuthError("Google chưa cấp quyền YouTube. Vui lòng thử lại.")
+            return
+        }
+        youtubeAccessToken = accessToken
+        Thread {
+            try {
+                val request = Request.Builder()
+                    .url("https://www.googleapis.com/oauth2/v3/userinfo")
+                    .header("Authorization", "Bearer $accessToken")
+                    .get()
+                    .build()
+                val client = OkHttpClient.Builder()
+                    .connectTimeout(10, TimeUnit.SECONDS)
+                    .readTimeout(10, TimeUnit.SECONDS)
+                    .build()
+                val profile = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw IllegalStateException("Google profile HTTP ${response.code}")
+                    JSONObject(response.body?.string().orEmpty())
+                }
+                val account = JSONObject()
+                    .put("name", profile.optString("name", "Tài khoản Google"))
+                    .put("email", profile.optString("email"))
+                    .put("photoUrl", profile.optString("picture"))
+                runOnUiThread {
+                    binding.webView.evaluateJavascript(
+                        "window.MeTubeNative && window.MeTubeNative.onGoogleAccountChanged($account);",
+                        null
+                    )
+                    Toast.makeText(this, "Đã cấp quyền YouTube thành công", Toast.LENGTH_SHORT).show()
+                }
+            } catch (error: Exception) {
+                youtubeAccessToken = null
+                runOnUiThread { showGoogleAuthError(error.message ?: "Không đọc được hồ sơ Google.") }
+            }
+        }.start()
+    }
+
+    private fun showGoogleAuthError(message: String) {
+        val safe = JSONObject.quote(message.take(180))
+        binding.webView.evaluateJavascript(
+            "if (typeof showToast === 'function') showToast($safe, '⚠');",
+            null
+        )
+        Log.e(TAG, "Google authorization failed: $message")
+    }
+
+    @Deprecated("Use Activity Result APIs when refactoring authorization flow")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_AUTHORIZE_YOUTUBE) return
+        if (resultCode != RESULT_OK || data == null) {
+            showGoogleAuthError("Bạn chưa cấp quyền truy cập YouTube.")
+            return
+        }
+        try {
+            val result = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data)
+            acceptGoogleAuthorization(result.accessToken)
+        } catch (error: Exception) {
+            showGoogleAuthError(error.message ?: "Không hoàn tất được cấp quyền Google.")
         }
     }
 
@@ -229,6 +361,10 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
                     .put("channel", item.channel)
                     .put("thumbnailUrl", item.thumbnailUrl)
                     .put("videoUrl", item.videoUrl)
+                    .put("duration", item.duration)
+                    .put("views", item.views)
+                    .put("publishedAt", item.publishedAt)
+                    .put("channelId", item.channelId)
             )
         }
         binding.webView.evaluateJavascript(
@@ -505,5 +641,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
 
     private companion object {
         const val TAG = "MeTube"
+        const val REQUEST_AUTHORIZE_YOUTUBE = 9201
+        const val YOUTUBE_READONLY_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
     }
 }
