@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: metube-source-migration
+  cancel-in-progress: false
+
 jobs:
   migrate-and-build:
     runs-on: ubuntu-latest
