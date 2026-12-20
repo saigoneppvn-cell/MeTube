@@ -16,7 +16,6 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.media3.common.MediaItem
 import androidx.media3.common.VideoSize
-import androidx.media3.common.Player
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -27,7 +26,6 @@ import com.metube.app.youtube.ResolvedYouTubeStream
 import com.metube.app.youtube.YouTubeSearchItem
 import org.json.JSONArray
 import org.json.JSONObject
-import org.json.JSONTokener
 import org.json.JSONTokener
 import java.io.File
 
@@ -121,13 +119,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
             created.addListener(object : Player.Listener {
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
                     if (videoSize.width > 0 && videoSize.height > 0) {
-                        runOnUiThread {
-                            binding.webView.evaluateJavascript(
-                                "var f=document.getElementById('yt-iframe');if(f)f.style.visibility='hidden';",
-                                null
-                            )
-                        }
-                        Log.d(TAG, "Video frame available: ${videoSize.width}x${videoSize.height}")
+                        Log.d(TAG, "Video dimensions received: ${videoSize.width}x${videoSize.height}; waiting for first rendered frame")
                     }
                 }
             })
