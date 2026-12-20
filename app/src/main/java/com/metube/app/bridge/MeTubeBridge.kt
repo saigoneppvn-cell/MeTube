@@ -6,7 +6,6 @@ import android.webkit.JavascriptInterface
 import com.metube.app.youtube.ResolvedYouTubeStream
 import com.metube.app.youtube.YouTubeExtractorRepository
 import com.metube.app.youtube.YouTubeSearchItem
-import com.metube.app.youtube.YouTubeDataApiRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +21,6 @@ class MeTubeBridge(
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val officialApi = YouTubeDataApiRepository()
 
     interface Callbacks {
         fun onPlayVideo(videoId: String, title: String, channel: String, startSec: Int)
@@ -76,9 +74,7 @@ class MeTubeBridge(
 
         scope.launch {
             try {
-                val token = callbacks.getYouTubeAccessToken()
-                val results = if (token.isNullOrBlank()) repository.search(safeQuery)
-                    else officialApi.search(safeQuery, token)
+                val results = repository.search(safeQuery)
                 withContext(Dispatchers.Main) { callbacks.onSearchResults(safeQuery, results) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -111,9 +107,7 @@ class MeTubeBridge(
         val query = safeCategory.ifBlank { "video nổi bật Việt Nam" }
         scope.launch {
             try {
-                val token = callbacks.getYouTubeAccessToken()
-                val results = if (token.isNullOrBlank()) repository.search(query)
-                    else officialApi.search(query, token)
+                val results = repository.search(query)
                 withContext(Dispatchers.Main) { callbacks.onSearchResults("", results) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
