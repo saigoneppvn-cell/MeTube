@@ -75,11 +75,7 @@ class YouTubeExtractorRepository {
         val progressive = info.videoStreams.firstOrNull { !it.isVideoOnly && it.isUrl }
             ?: info.videoStreams.firstOrNull { it.isUrl }
             ?: throw IOException("YouTube không trả về luồng phát tương thích")
-        val mime = when (progressive.format?.suffix?.lowercase()) {
-            "webm" -> "video/webm"
-            "3gp" -> "video/3gpp"
-            else -> "video/mp4"
-        }
+        val mime = progressive.format?.mimeType?.takeIf { it.isNotBlank() } ?: "video/mp4"
         return ResolvedYouTubeStream(progressive.content, mime)
     }
 
