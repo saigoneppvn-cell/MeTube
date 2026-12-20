@@ -25,6 +25,15 @@ jobs:
         run: gradle :subtitle-core:test
       - name: Assemble debug APK
         run: gradle :app:assembleDebug
+      - name: Print APK signing certificate fingerprints
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "apksigner not found in Android SDK build-tools" >&2
+            exit 1
+          fi
+          "$APKSIGNER" verify --print-certs "$APK"
       - name: Publish APK to GitHub Release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
