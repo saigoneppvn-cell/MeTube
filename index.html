@@ -162,7 +162,7 @@
 
             <!-- Video Player -->
             <div class="liquid-card rounded-3xl overflow-hidden">
-                <div class="relative aspect-video bg-gray-100">
+                <div class="relative aspect-video bg-black">
                     <iframe id="yt-iframe" class="w-full h-full" src="https://www.youtube.com/embed/dQw4w9WgXcQ?enablejsapi=1&rel=0" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
                 </div>
                 <div class="px-4 py-3.5 space-y-1">
@@ -604,8 +604,15 @@
             if (historyItems.length > 30) historyItems.pop();
             safeSet('yt_dub_history', JSON.stringify(historyItems));
 
-            if (window.MeTubeBridge) window.MeTubeBridge.playVideo(id, title, channel, startSec);
+            // Activate the player panel before native code measures the iframe.
             switchTab('player');
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    if (window.MeTubeBridge) {
+                        window.MeTubeBridge.playVideo(id, title, channel, startSec);
+                    }
+                });
+            });
         }
 
         // --- HISTORY ---
