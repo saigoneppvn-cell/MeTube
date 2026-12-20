@@ -6,7 +6,8 @@ import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
-import android.view.ViewGroup
+import android.view.LayoutInflater
+import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -15,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.metube.app.bridge.MeTubeBridge
@@ -23,6 +25,7 @@ import com.metube.app.youtube.ResolvedYouTubeStream
 import com.metube.app.youtube.YouTubeSearchItem
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.File
 
 class MainActivity : Activity(), MeTubeBridge.Callbacks {
@@ -112,17 +115,20 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         stream: ResolvedYouTubeStream
     ) {
         val exo = player ?: ExoPlayer.Builder(this).build().also { player = it }
-        val view = playerView ?: PlayerView(this).apply {
-            useController = true
-            setBackgroundColor(Color.BLACK)
-            player = exo
-        }.also {
-            playerView = it
-            (binding.root as FrameLayout).addView(
-                it,
-                FrameLayout.LayoutParams(1, 1, Gravity.TOP or Gravity.START)
-            )
-        }
+        val view = playerView ?: LayoutInflater.from(this)
+            .inflate(R.layout.player_overlay, binding.root, false)
+            .findViewById<PlayerView>(R.id.nativePlayerView)
+            .also { created ->
+                playerView = created
+                created.player = exo
+                created.useController = true
+                created.setShutterBackgroundColor(Color.TRANSPARENT)
+                created.alpha = 0f
+                (binding.root as FrameLayout).addView(
+                    created,
+                    FrameLayout.LayoutParams(1, 1, Gravity.TOP or Gravity.START)
+                )
+            }
 
         val mime = when (stream.mimeType) {
             "application/x-mpegURL" -> MimeTypes.APPLICATION_M3U8
@@ -135,15 +141,41 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
             .setMimeType(mime)
             .build()
 
-        exo.setMediaItem(mediaItem, startSec * 1000L)
-        exo.prepare()
-        exo.playWhenReady = true
-        placePlayerOverVideoFrame(view)
-        binding.webView.evaluateJavascript(
-            "window.MeTubeNative && window.MeTubeNative.onStreamReady && window.MeTubeNative.onStreamReady();",
-            null
-        )
-        Log.d(TAG, "Media3 prepared videoId=$videoId mime=$mime")
+        // Keep the existing iframe visible and muted native playback until the
+        // TextureView reports an actual video frame. This avoids a black/audio-only screen.
+        exo.volume = 0f
+        exo.removeListener(renderedFrameListener)
+        exo.addListener(renderedFrameListener)
+        placePlayerOverVideoFrame(view) {
+            exo.setMediaItem(mediaItem, startSec * 1000L)
+            exo.prepare()
+            exo.playWhenReady = true
+        }
+        Log.d(TAG, "Media3 preparing videoId=$videoId mime=$mime quality=${stream.quality}")
+    }
+
+    private val renderedFrameListener = object : Player.Listener {
+        override fun onRenderedFirstFrame() {
+            runOnUiThread {
+                playerView?.animate()?.alpha(1f)?.setDuration(120)?.start()
+                player?.volume = 1f
+                binding.webView.evaluateJavascript(
+                    "window.MeTubeNative && window.MeTubeNative.onStreamReady && window.MeTubeNative.onStreamReady();",
+                    null
+                )
+                Log.d(TAG, "Native video first frame rendered")
+            }
+        }
+
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            Log.e(TAG, "Media3 playback error code=${error.errorCodeName}", error)
+            player?.volume = 0f
+            playerView?.alpha = 0f
+            binding.webView.evaluateJavascript(
+                "window.MeTubeNative && window.MeTubeNative.onPlaybackFallback && window.MeTubeNative.onPlaybackFallback();",
+                null
+            )
+        }
     }
 
     override fun onExtractionError(action: String, message: String) {
@@ -155,26 +187,42 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         )
     }
 
-    private fun placePlayerOverVideoFrame(view: PlayerView) {
+    private fun placePlayerOverVideoFrame(view: PlayerView, onReady: () -> Unit) {
         binding.webView.evaluateJavascript(
             "(function(){var e=document.getElementById('yt-iframe');if(!e)return '[]';" +
                 "var r=e.getBoundingClientRect();return JSON.stringify([r.left,r.top,r.width,r.height]);})()"
         ) { raw ->
             try {
-                val rect = JSONArray(raw)
+                // evaluateJavascript returns a JSON-encoded value; unwrap the string
+                // before parsing the rectangle. Parsing raw directly left PlayerView at 1x1.
+                val decoded = JSONTokener(raw).nextValue()
+                val rect = if (decoded is String) JSONArray(decoded) else decoded as JSONArray
                 val density = resources.displayMetrics.density
                 val width = (rect.getDouble(2) * density).toInt().coerceAtLeast(1)
                 val height = (rect.getDouble(3) * density).toInt().coerceAtLeast(1)
+                if (width <= 1 || height <= 1) throw IllegalStateException("Video frame has no visible size")
                 val params = FrameLayout.LayoutParams(width, height, Gravity.TOP or Gravity.START)
                 params.leftMargin = (rect.getDouble(0) * density).toInt()
                 params.topMargin = (rect.getDouble(1) * density).toInt()
                 view.layoutParams = params
-                view.visibility = android.view.View.VISIBLE
+                view.visibility = View.VISIBLE
                 view.bringToFront()
+                onReady()
+                Log.d(TAG, "Player overlay positioned ${width}x${height}")
             } catch (error: Exception) {
-                Log.e(TAG, "Could not position native player", error)
+                Log.e(TAG, "Could not position native player; keeping iframe fallback", error)
+                view.visibility = View.GONE
             }
         }
+    }
+
+    override fun onExtractionError(action: String, message: String) {
+        Log.e(TAG, "YouTube $action failed: $message")
+        val safeMessage = JSONObject.quote(message.take(180))
+        binding.webView.evaluateJavascript(
+            "if (typeof showToast === 'function') showToast($safeMessage, '⚠️');",
+            null
+        )
     }
 
     private fun clearInactiveMediaCache() {
@@ -192,6 +240,7 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
     override fun onDestroy() {
         if (::bridge.isInitialized) bridge.shutdown()
         playerView?.player = null
+        player?.removeListener(renderedFrameListener)
         player?.release()
         player = null
         binding.webView.apply {
