@@ -611,8 +611,8 @@
     </div>
 
     <!-- Modal Cài đặt phát video: Chất lượng & Tốc độ (Liquid Glass iOS 26) -->
-    <div id="player-settings-modal" class="hidden fixed inset-0 z-[95] flex items-end justify-center p-3 bg-white/25 backdrop-blur-md" onclick="if(event.target === this) closePlayerSettingsModal()">
-        <div class="w-full max-w-md liquid-glass rounded-3xl p-4 space-y-4 sheet-animate">
+    <div id="player-settings-modal" class="hidden fixed inset-0 z-[95] flex items-end justify-center bg-black/30 backdrop-blur-sm" onclick="if(event.target === this) closePlayerSettingsModal()">
+        <div class="w-full max-w-md max-h-[55vh] overflow-y-auto no-scrollbar liquid-glass rounded-t-3xl rounded-b-none p-4 pb-6 space-y-4 sheet-animate" onclick="event.stopPropagation()">
             <div class="w-10 h-1 rounded-full bg-gray-300/90 mx-auto"></div>
             <div class="flex items-center justify-between px-1">
                 <div>
@@ -624,24 +624,22 @@
                 </button>
             </div>
 
-            <!-- Chất lượng video -->
-            <div class="space-y-2">
-                <div class="flex items-center justify-between px-1">
-                    <span class="text-[12px] font-bold uppercase tracking-wider text-gray-500">Chất lượng hình ảnh</span>
-                    <span id="quality-current-label" class="text-[12px] font-semibold text-accent">Tự động</span>
-                </div>
-                <div id="quality-options-grid" class="grid grid-cols-3 gap-2"></div>
+            <div class="w-9 h-1 rounded-full bg-gray-400/60 mx-auto"></div>
+            <div class="flex items-center justify-between px-1">
+                <div><h3 id="player-settings-title" class="text-[16px] font-bold text-gray-900">Cài đặt phát video</h3><p class="text-[11px] text-gray-500">Tùy chỉnh chất lượng và tốc độ</p></div>
+                <button type="button" onclick="closePlayerSettingsModal()" class="w-8 h-8 rounded-full bg-white/85 text-gray-600 flex items-center justify-center" aria-label="Đóng">×</button>
             </div>
-
-            <div class="h-px bg-gray-200/70"></div>
-
-            <!-- Tốc độ phát -->
-            <div class="space-y-2">
-                <div class="flex items-center justify-between px-1">
-                    <span class="text-[12px] font-bold uppercase tracking-wider text-gray-500">Tốc độ phát</span>
-                    <span id="speed-current-label" class="text-[12px] font-semibold text-accent">1× (Chuẩn)</span>
-                </div>
-                <div id="speed-options-list" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+            <div id="player-settings-main">
+                <button type="button" onclick="openPlayerSettingsSubpage('quality')" class="w-full min-h-12 flex items-center justify-between px-3 border-b border-gray-200/70 text-left"><span class="text-[14px] font-semibold text-gray-800">Chất lượng</span><span class="flex items-center gap-2 text-[13px] text-gray-500"><span id="quality-current-label">Tự động</span> ›</span></button>
+                <button type="button" onclick="openPlayerSettingsSubpage('speed')" class="w-full min-h-12 flex items-center justify-between px-3 text-left"><span class="text-[14px] font-semibold text-gray-800">Tốc độ phát</span><span class="flex items-center gap-2 text-[13px] text-gray-500"><span id="speed-current-label">1× (Chuẩn)</span> ›</span></button>
+            </div>
+            <div id="player-settings-quality" class="hidden">
+                <button type="button" onclick="openPlayerSettingsSubpage('main')" class="h-12 flex items-center gap-2 text-[14px] font-semibold text-accent">‹ Quay lại</button>
+                <div id="quality-options-list" class="divide-y divide-gray-200/70"></div>
+            </div>
+            <div id="player-settings-speed" class="hidden">
+                <button type="button" onclick="openPlayerSettingsSubpage('main')" class="h-12 flex items-center gap-2 text-[14px] font-semibold text-accent">‹ Quay lại</button>
+                <div id="speed-options-list" class="divide-y divide-gray-200/70"></div>
             </div>
         </div>
     </div>
@@ -1397,34 +1395,34 @@
             if (sLabel) sLabel.innerText = currentPlaybackSpeed === 1 ? '1× (Chuẩn)' : `${currentPlaybackSpeed}×`;
         }
 
+        let playerSettingsPage = 'main';
         function renderPlayerSettingsModal() {
-            const qGrid = document.getElementById('quality-options-grid');
+            const qList = document.getElementById('quality-options-list');
             const sList = document.getElementById('speed-options-list');
+            if (qList) qList.innerHTML = qualityOptions.map(q => {
+                const active = q.id === currentVideoQuality;
+                return `<button type="button" onclick="selectVideoQuality('${q.id}')" class="w-full h-12 px-3 flex items-center justify-between text-left text-[14px] ${active ? 'text-accent font-bold' : 'text-gray-800'}"><span>${q.label}</span><span class="w-5 h-5 rounded-full flex items-center justify-center ${active ? 'text-green-600' : 'text-transparent'}">${active ? '✓' : '✓'}</span></button>`;
+            }).join('');
+            if (sList) sList.innerHTML = speedOptions.map(v => {
+                const active = Number(v.value) === Number(currentPlaybackSpeed);
+                return `<button type="button" onclick="selectPlaybackSpeed(${v.value})" class="w-full h-12 px-3 flex items-center justify-between text-left text-[14px] ${active ? 'text-accent font-bold' : 'text-gray-800'}"><span>${v.label}</span><span class="w-5 h-5 rounded-full flex items-center justify-center ${active ? 'text-green-600' : 'text-transparent'}">✓</span></button>`;
+            }).join('');
+        }
 
-            if (qGrid) {
-                qGrid.innerHTML = qualityOptions.map(q => {
-                    const active = q.id === currentVideoQuality;
-                    return `
-                    <button type="button" onclick="selectVideoQuality('${q.id}')" class="px-2.5 py-2.5 rounded-2xl text-center transition active:scale-95 ${active ? 'bg-accent text-white shadow-sm' : 'bg-white/80 border border-white text-gray-800 hover:bg-white'}">
-                        <div class="text-[13px] font-bold leading-tight">${q.label}</div>
-                        <div class="text-[10px] mt-0.5 ${active ? 'text-white/85' : 'text-gray-500'}">${q.sub}</div>
-                    </button>`;
-                }).join('');
-            }
-
-            if (sList) {
-                sList.innerHTML = speedOptions.map(s => {
-                    const active = Number(s.value) === Number(currentPlaybackSpeed);
-                    return `
-                    <button type="button" onclick="selectPlaybackSpeed(${s.value})" class="px-3.5 py-2 rounded-full text-[13px] font-semibold whitespace-nowrap transition active:scale-95 shrink-0 ${active ? 'bg-accent text-white shadow-sm' : 'bg-white/80 border border-white text-gray-700 hover:bg-white'}">${s.label}</button>`;
-                }).join('');
-            }
+        function openPlayerSettingsSubpage(page) {
+            playerSettingsPage = page;
+            document.getElementById('player-settings-main')?.classList.toggle('hidden', page !== 'main');
+            document.getElementById('player-settings-quality')?.classList.toggle('hidden', page !== 'quality');
+            document.getElementById('player-settings-speed')?.classList.toggle('hidden', page !== 'speed');
+            const title = document.getElementById('player-settings-title');
+            if (title) title.innerText = page === 'quality' ? 'Chất lượng video' : page === 'speed' ? 'Tốc độ phát' : 'Cài đặt phát video';
         }
 
         function openPlayerSettingsModal() {
             clearTimeout(overlayHideTimer);
             updatePlayerSettingsUI();
             renderPlayerSettingsModal();
+            openPlayerSettingsSubpage('main');
             document.getElementById('player-settings-modal')?.classList.remove('hidden');
         }
 
@@ -1432,7 +1430,6 @@
             document.getElementById('player-settings-modal')?.classList.add('hidden');
             showPlayerOverlay(true);
         }
-
         function selectVideoQuality(qualityId) {
             const qObj = getQualityObj(qualityId);
             currentVideoQuality = qObj.id;
