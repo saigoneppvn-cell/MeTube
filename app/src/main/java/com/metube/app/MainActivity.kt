@@ -276,6 +276,28 @@ class MainActivity : Activity(), MeTubeBridge.Callbacks {
         )
     }
 
+    override fun onHomeFeedPage(results: List<YouTubeSearchItem>, nextCursor: String?) {
+        val json = searchItemsToJson(results)
+        val cursor = JSONObject.quote(nextCursor ?: "")
+        binding.webView.evaluateJavascript("window.MeTubeNative && window.MeTubeNative.onHomeFeedPage($json, $cursor);", null)
+    }
+
+    override fun onMoreFeedPage(results: List<YouTubeSearchItem>, nextCursor: String?) {
+        val json = searchItemsToJson(results)
+        val cursor = JSONObject.quote(nextCursor ?: "")
+        binding.webView.evaluateJavascript("window.MeTubeNative && window.MeTubeNative.onMoreFeedPage($json, $cursor);", null)
+    }
+
+    private fun searchItemsToJson(results: List<YouTubeSearchItem>): JSONArray {
+        val json = JSONArray()
+        results.forEach { item ->
+            json.put(JSONObject().put("id", item.id).put("title", item.title).put("channel", item.channel)
+                .put("thumbnailUrl", item.thumbnailUrl).put("videoUrl", item.videoUrl).put("duration", item.duration)
+                .put("views", item.views).put("publishedAt", item.publishedAt).put("channelId", item.channelId))
+        }
+        return json
+    }
+
     override fun onStreamResolved(
         videoId: String,
         title: String,
